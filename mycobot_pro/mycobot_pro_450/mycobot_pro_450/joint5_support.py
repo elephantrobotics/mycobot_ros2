@@ -181,14 +181,19 @@ class Joint5ProfileGuard:
         return False
 
     def convert_logical_angles_to_firmware(self, logical_angles_deg):
+        """Convert logical angles to firmware; clamp J5 into firmware limits.
+        URDF logical J5 (±162°) maps to firmware [-252, 72] on v2. Slider float
+        rounding at the URDF stop can produce e.g. 72.67°, which pymycobot rejects.
+        Clamping keeps end-of-travel commands valid without dropping the node.
+        """
         if not self.is_ready():
             self.log_refuse_once(self.refuse_reason() or "profile")
             return None
         firmware = angles_logical_to_firmware(
             logical_angles_deg, self.joint5_offset_deg
         )
-        if not self.validate_firmware_j5(firmware[4]):
-            return None
+        lower, upper = self.firmware_limits
+        firmware[4] = max(lower, min(upper, float(firmware[4])))
         return firmware
 
     def convert_firmware_angles_to_logical(self, firmware_angles_deg):
