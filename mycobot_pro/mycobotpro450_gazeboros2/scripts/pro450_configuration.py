@@ -8,6 +8,11 @@ GRIPPER_JOINT = 'gripper_controller'
 LIMITS_DEG = [(-162, 162), (-125, 125), (-154, 154), (-162, 162),
               (-162, 162), (-165, 165)]
 JOINT_LIMITS_RAD = [(math.radians(lo), math.radians(hi)) for lo, hi in LIMITS_DEG] + [(0., 1.)]
+# Feedback and the robot model include encoder overshoot at either soft limit.
+JOINT_FEEDBACK_MARGIN_DEG = 0.1
+FEEDBACK_LIMITS_DEG = [(lo - JOINT_FEEDBACK_MARGIN_DEG, hi + JOINT_FEEDBACK_MARGIN_DEG)
+                       for lo, hi in LIMITS_DEG]
+FEEDBACK_LIMITS_RAD = [(math.radians(lo), math.radians(hi)) for lo, hi in FEEDBACK_LIMITS_DEG] + JOINT_LIMITS_RAD[6:]
 
 
 def require_flag(value):
@@ -53,6 +58,7 @@ def configure_node(node):
     node.allow_collision = collision_policy(node.get_parameter('allow_collision').value)
     node.command_joints = joints(node.with_gripper)
     node.joint_limits = JOINT_LIMITS_RAD[:len(node.command_joints)]
+    node.feedback_limits = FEEDBACK_LIMITS_RAD[:len(node.command_joints)]
 
 
 def controller_config(source, with_gripper):

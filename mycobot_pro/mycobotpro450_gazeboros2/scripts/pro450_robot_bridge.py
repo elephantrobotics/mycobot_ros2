@@ -20,10 +20,10 @@ from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 from mycobotpro450_gazeboros2.srv import Pro450Rpc
 
 from pro450_sdk_adapter import Pro450Client
-from pro450_session_support import LIMITS_DEG, read_initial_snapshot
+from pro450_session_support import read_initial_snapshot
 from pro450_broker_support import FeatureLease, KEYBOARD_MOTION_METHODS
 from pro450_real_mirror import RealPoseBuffer
-from pro450_configuration import configure_node
+from pro450_configuration import FEEDBACK_LIMITS_DEG, configure_node
 from pro450_control_logging import ControlLog, emit_log
 from pro450_drag_support import set_drag_mode_checked
 from pro450_tool_reference import ToolReferenceContext
@@ -147,12 +147,13 @@ class RobotBridge(Node):
                 with self.hardware_lock:
                     value = self.sdk.get_angles()
                     stamp = self.sdk.sample_time('arm')
-                    self.stamps['arm'] = stamp
                     valid = (isinstance(value, (list, tuple)) and len(value) == 6
                              and all(not isinstance(v, bool) and isinstance(v, (int, float))
                                      and math.isfinite(v) and lo <= v <= hi
-                                     for v, (lo, hi) in zip(value, LIMITS_DEG)))
-                    if valid and stamp is not None:
+                                     for v, (lo, hi) in zip(value, FEEDBACK_LIMITS_DEG)))
+                    if not valid:
+                        raise RuntimeError('Pro450 arm feedback violates model joint limits')
+                    if stamp is not None:
                         self.stamps['arm'] = stamp
                         pose = [math.radians(v) for v in value] + ([self.gripper] if self.with_gripper else [])
                         previous = self.frame
@@ -164,7 +165,7 @@ class RobotBridge(Node):
                         if self.arm_goal and max(abs(a-b) for a,b in zip(value, self.arm_goal)) < .5:
                             self.arm_active = False
             except Exception as exc:
-                error = str(exc)
+                value, error = None, str(exc)
                 self.log_feedback_error('Arm', exc)
             with self.cache_condition:
                 self.packet = {'sequence': self.packet['sequence'] + 1, 'value': value, 'error': error}
