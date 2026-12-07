@@ -13,7 +13,7 @@ pip install pymycobot --user
 ```bash
 mkdir -p ~/colcon_ws/src
 cd ~/colcon_ws/src
-git clone --branch Pro450gazebo https://github.com/elephantrobotics/mycobot_ros2.git
+git clone --branch humble https://github.com/elephantrobotics/mycobot_ros2.git
 ```
 
 编译并加载 ROS 2 环境：

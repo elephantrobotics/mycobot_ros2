@@ -125,7 +125,6 @@ class ControlWindow(QMainWindow):
                 spin.setMinimumWidth(130)
                 value = QLabel('—')
                 value.setMinimumWidth(130)
-                value.setTextInteractionFlags(Qt.TextSelectableByMouse)
                 inner.addWidget(QLabel(name), i+1, 0)
                 inner.addWidget(spin, i+1, 1)
                 inner.addWidget(value, i+1, 2)
