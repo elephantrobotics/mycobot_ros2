@@ -216,17 +216,17 @@ class Pro450SliderWindow(QMainWindow):
             target_box.setFont(actual_label.font())
             target_box.setAlignment(actual_label.alignment())
 
+            # The target box is read-only. Writing its value back into the
+            # slider during a drag calls setValue while the mouse is down, and
+            # the handle plus the target text stay painted at an older step.
+            # Execute still reads the updated box value. Repaint after release
+            # so both widgets show the released slider step.
             slider.valueChanged.connect(
-                lambda value, box=target_box, scale=scale: box.setValue(
-                    value / scale
-                )
+                lambda value, index=row - 1: self._slider_moved(index, value)
             )
-            target_box.valueChanged.connect(
-                lambda value, control=slider, scale=scale: control.setValue(
-                    round(value * scale)
-                )
+            slider.sliderReleased.connect(
+                lambda index=row - 1: self._slider_released(index)
             )
-            target_box.valueChanged.connect(self._target_edited)
 
             grid.addWidget(QLabel(label), row, 0)
             grid.addWidget(target_box, row, 1)
@@ -280,6 +280,79 @@ class Pro450SliderWindow(QMainWindow):
         if self.target_initialized:
             self.user_edited_target = True
 
+    def _slider_moved(self, index, value):
+        """Copy the slider step into the read-only target box without moving the slider."""
+        box = self.target_boxes[index]
+        previous = box.value()
+        box.blockSignals(True)
+        try:
+            box.setValue(value / JOINT_SLIDER_SCALES[index])
+        finally:
+            box.blockSignals(False)
+        if box.value() != previous:
+            self._target_edited(box.value())
+        if not self.sliders[index].isSliderDown():
+            QTimer.singleShot(0, self._present_panel)
+
+    def _slider_released(self, index):
+        """Paint the target and handle at the step where the mouse button was released."""
+        slider = self.sliders[index]
+        box = self.target_boxes[index]
+        released = slider.value()
+        previous = box.value()
+        box.blockSignals(True)
+        slider.blockSignals(True)
+        try:
+            box.setValue(released / JOINT_SLIDER_SCALES[index])
+            slider.setValue(released)
+        finally:
+            slider.blockSignals(False)
+            box.blockSignals(False)
+        if box.value() != previous:
+            self._target_edited(box.value())
+        QTimer.singleShot(0, self._present_panel)
+
+    def _flush_window(self):
+        """Submit a full-window damage rect so Xwayland presents updated child widgets."""
+        panel = self.centralWidget()
+        if panel is not None:
+            panel.repaint()
+        self.repaint()
+
+    def _present_panel(self):
+        """Redraw every target, slider, measured value, button and status line.
+
+        A child-sized update can be dropped on the Ubuntu Xwayland display,
+        and repainting only the top-level QMainWindow skips child controls.
+        Repainting each control explicitly and then flushing the top-level
+        window updates all pixels without adding idle timer load.
+        """
+        for slider, box, label in zip(self.sliders, self.target_boxes, self.actual_labels):
+            edit = box.lineEdit()
+            if edit is not None:
+                edit.repaint()
+            box.repaint()
+            slider.repaint()
+            label.repaint()
+        self.execute_button.repaint()
+        self.status_label.repaint()
+        self._flush_window()
+
+    def _load_targets(self, positions):
+        """Write target boxes and sliders together, then repaint the panel."""
+        for index, (box, slider, value, limits) in enumerate(zip(
+                self.target_boxes, self.sliders, positions, self.node.joint_limits)):
+            value = min(max(value, limits[0]), limits[1])
+            box.blockSignals(True)
+            slider.blockSignals(True)
+            try:
+                box.setValue(value)
+                slider.setValue(round(box.value() * JOINT_SLIDER_SCALES[index]))
+            finally:
+                box.blockSignals(False)
+                slider.blockSignals(False)
+        self._present_panel()
+
     def _refresh(self):
         actual, actual_time, state_is_finite, status, revision = self.node.snapshot(include_status_revision=True)
         feedback_ok = (
@@ -288,49 +361,65 @@ class Pro450SliderWindow(QMainWindow):
             and state_is_finite
         )
 
+        dirty = False
+        flushed = False
         if actual is not None:
             for index, (label, value) in enumerate(zip(self.actual_labels, actual)):
-                label.setText(
+                text = (
                     "NaN"
                     if not math.isfinite(value)
                     else format_fixed(value, JOINT_DISPLAY_DECIMALS[index])
                 )
+                if label.text() != text:
+                    label.setText(text)
+                    label.repaint()
+                    dirty = True
         if feedback_ok and not self.target_initialized:
             self.target_initialized = True
-            for index, (box, slider, value) in enumerate(zip(self.target_boxes, self.sliders, actual)):
-                box.blockSignals(True)
-                slider.blockSignals(True)
-                box.setValue(value)
-                slider.setValue(round(box.value() * JOINT_SLIDER_SCALES[index]))
-                box.blockSignals(False)
-                slider.blockSignals(False)
+            self._load_targets(actual)
             self.user_edited_target = False
+            flushed = True
 
         can_execute = feedback_ok and not self.node.command_busy()
-        self.execute_button.setEnabled(can_execute)
+        if self.execute_button.isEnabled() != can_execute:
+            self.execute_button.setEnabled(can_execute)
+            self.execute_button.repaint()
+            dirty = True
         if not feedback_ok:
             self.last_status = None
-            self._set_status(
+            if self._set_status(
                 (f"Execute disabled: real robot feedback is stale (age {time.monotonic() - actual_time:.1f}s)."
                  if actual is not None else "Execute disabled: waiting for real robot feedback.")
                 if self.node.environment == "real"
                 else "Execute disabled: Gazebo position/velocity feedback is missing, stale, or contains NaN. Restart/reset the simulation first.",
-                state="unavailable", level="warning"
-            )
+                state="unavailable", level="warning", force_repaint=False
+            ):
+                flushed = True
         else:
             self.log.state("feedback", "available", "Position feedback available.")
         if feedback_ok and (status != self.last_status or revision != self.last_status_revision):
             self.last_status = status
             self.last_status_revision = revision
             self._set_status(status, log=False)
+            flushed = True
+        if dirty and not flushed:
+            self._flush_window()
 
-    def _set_status(self, text, *, state=None, level='info', log=True):
-        self.status_label.setText(text)
+    def _set_status(self, text, *, state=None, level='info', log=True, force_repaint=True):
+        changed = self.status_label.text() != text
+        if changed:
+            self.status_label.setText(text)
         if log:
             if state is None:
                 self.log.event(text, level)
             else:
                 self.log.state('feedback', state, text, level)
+        if changed or force_repaint:
+            self.status_label.repaint()
+            self.execute_button.repaint()
+            self._flush_window()
+            return True
+        return False
 
     def closeEvent(self, event):
         self.log.event('Slider window closed.')
@@ -351,11 +440,14 @@ class Pro450SliderWindow(QMainWindow):
 
     def _randomize_target(self):
         """Generate a target locally; motion still requires Execute."""
-        for box, limits in zip(self.target_boxes[:6], self.node.joint_limits[:6]):
-            box.setValue(random.uniform(*limits))
+        positions = [
+            random.uniform(*limits)
+            for limits in self.node.joint_limits[:6]
+        ]
         # Match the integer 0..100 opening accepted by the gripper interface.
         if self.node.with_gripper:
-            self.target_boxes[-1].setValue(random.randint(0, 100) / 100.0)
+            positions.append(random.randint(0, 100) / 100.0)
+        self._load_targets(positions)
         self.user_edited_target = True
         self.log.event(f"Target loaded (rad; gripper normalized 0..1): {self._target_positions_rad()}.")
         self._set_status(
@@ -364,8 +456,7 @@ class Pro450SliderWindow(QMainWindow):
 
     def _zero_target(self):
         """Load the all-zero target locally; motion still requires Execute."""
-        for box in self.target_boxes:
-            box.setValue(0.0)
+        self._load_targets([0.0] * len(self.target_boxes))
         self.user_edited_target = True
         self.log.event(f"Target loaded (rad; gripper normalized 0..1): {self._target_positions_rad()}.")
         self._set_status(
@@ -373,11 +464,12 @@ class Pro450SliderWindow(QMainWindow):
         )
 
     def _target_positions_rad(self):
-        """Read radian targets and clamp display rounding to exact URDF limits."""
-        positions = [
-            min(max(box.value(), lower), upper)
-            for box, (lower, upper) in zip(self.target_boxes, self.node.joint_limits)
-        ]
+        """Send the radian value shown on screen, not a more precise hidden target."""
+        positions = []
+        for index, (box, (lower, upper)) in enumerate(zip(self.target_boxes, self.node.joint_limits)):
+            box.interpretText()
+            shown = round(box.value(), JOINT_DISPLAY_DECIMALS[index])
+            positions.append(min(max(shown, lower), upper))
         if self.node.with_gripper:
             positions[-1] = round(positions[-1] * 100) / 100.0
         return positions
