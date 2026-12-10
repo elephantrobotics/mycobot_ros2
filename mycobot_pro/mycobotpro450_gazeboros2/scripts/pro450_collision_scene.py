@@ -6,6 +6,7 @@ from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import Bool
 from moveit_msgs.srv import ApplyPlanningScene, GetPlanningScene
+from pro450_configuration import require_urdf
 from pro450_scene_support import CollisionSceneSupport
 
 
@@ -13,6 +14,8 @@ class CollisionScene(Node, CollisionSceneSupport):
 
     def __init__(self):
         super().__init__('pro450_collision_scene')
+        self.declare_parameter('urdf', 'v1')
+        self.urdf_profile = require_urdf(self.get_parameter('urdf').value)
         self._stop_requested = False
         self.floor_frame, self.floor_size_m = 'world', 20.
         self.floor_thickness_m, self.floor_clearance_m = .10, 0.

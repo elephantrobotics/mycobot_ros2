@@ -58,6 +58,7 @@
                 </state_interface>
                 <state_interface name="velocity"/>
             </joint>
+            <xacro:if value="${pro450_urdf_profile == 'v1'}">
             <!-- Keep all gripper joints in the same GazeboSystem update.
                  The separate mimic plugins set fmax to the effort limit and
                  changed positions without resetting their residual velocity. -->
@@ -107,7 +108,26 @@
                 <state_interface name="velocity"/>
             </joint>
             </xacro:if>
+            <xacro:if value="${pro450_urdf_profile == 'v2'}">
+                <xacro:firefighter_v2_mimic name="FJR2" multiplier="${-1.0}" initial="${initial_positions['gripper_controller']}" />
+                <xacro:firefighter_v2_mimic name="SLR" multiplier="${1.0}" initial="${initial_positions['gripper_controller']}" />
+                <xacro:firefighter_v2_mimic name="FJL1" multiplier="${-1.0}" initial="${initial_positions['gripper_controller']}" />
+                <xacro:firefighter_v2_mimic name="FJL2" multiplier="${1.0}" initial="${initial_positions['gripper_controller']}" />
+                <xacro:firefighter_v2_mimic name="SLL" multiplier="${-1.0}" initial="${initial_positions['gripper_controller']}" />
+            </xacro:if>
+            </xacro:if>
         </ros2_control>
+    </xacro:macro>
+    <xacro:macro name="firefighter_v2_mimic" params="name multiplier initial">
+        <joint name="${name}">
+            <param name="mimic">gripper_controller</param>
+            <param name="multiplier">${multiplier}</param>
+            <command_interface name="position"/>
+            <state_interface name="position">
+                <param name="initial_value">${multiplier * initial}</param>
+            </state_interface>
+            <state_interface name="velocity"/>
+        </joint>
     </xacro:macro>
 </robot>
 

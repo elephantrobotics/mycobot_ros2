@@ -33,8 +33,8 @@ from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 from ament_index_python.packages import get_package_share_directory, get_package_prefix
 sys.path.insert(0, os.path.join(get_package_prefix("mycobotpro450_gazeboros2"), "lib", "mycobotpro450_gazeboros2"))
-from pro450_configuration import controllers as profile_controllers, controller_config, project_moveit
-from moveit_configs_utils import MoveItConfigsBuilder
+from pro450_configuration import build_moveit_config, controller_config
+from pro450_configuration import controllers as profile_controllers
 
 
 CONTROLLER_MANAGER_TIMEOUT = "30"
@@ -155,6 +155,7 @@ def build_simulation_stack(
     session_id="",
     with_gripper=True,
     controller_file="",
+    urdf_profile="v1",
 ):
     """Build one isolated Pro450 Gazebo stack for the selected environment."""
     gazebo_robot_description = {
@@ -175,6 +176,7 @@ def build_simulation_stack(
                     " collision_mesh_dir:=collision_gazebo",
                     " gazebo_contact_response:=", "false" if control_mode == "real" else "true",
                     " with_gripper:=", "true" if with_gripper else "false",
+                    " urdf:=", urdf_profile,
                     " controller_config_file:=", controller_file,
                 ]
             ),
@@ -246,6 +248,7 @@ def build_simulation_stack(
                 "timeout_sec": ParameterValue(LaunchConfiguration("initial_pose_timeout_sec"), value_type=float),
                 "unpause_before_verify": False,
                 "with_gripper": with_gripper,
+                "urdf": urdf_profile,
             }
         ],
     )
@@ -266,6 +269,7 @@ def build_simulation_stack(
             "use_sim_time": False,
             "environment": control_mode,
             "with_gripper": with_gripper,
+            "urdf": urdf_profile,
             "session_id": session_id,
         }],
     )
@@ -321,7 +325,7 @@ def build_simulation_stack(
     return [
         RegisterEventHandler(OnProcessStart(on_start=filter_gazebo_multicast_logs)),
         Node(package='mycobotpro450_gazeboros2', executable='pro450_collision_scene.py',
-             output='screen', parameters=[{'use_sim_time': False}]),
+             output='screen', parameters=[{'use_sim_time': False, 'urdf': urdf_profile}]),
         rsp,
         gazebo_description_publisher,
         gazebo,
@@ -332,6 +336,7 @@ def build_simulation_stack(
 
 
 def _build_environment(context):
+    urdf_profile = LaunchConfiguration("urdf").perform(context)
     with_gripper = LaunchConfiguration("with_gripper").perform(context) == "true"
     allow_collision = LaunchConfiguration("allow_collision").perform(context) == "true"
     if allow_collision and LaunchConfiguration("environment", default="simulation").perform(context) != "real":
@@ -348,10 +353,7 @@ def _build_environment(context):
         temporary.cleanup()
         return []
     session_id = uuid.uuid4().hex
-    moveit_config = use_current_planning_start(MoveItConfigsBuilder(
-        "firefighter", package_name="mycobotpro450_gazeboros2"
-    ).robot_description(mappings={"with_gripper": "true" if with_gripper else "false"}).to_moveit_configs())
-    project_moveit(moveit_config, with_gripper)
+    moveit_config = use_current_planning_start(build_moveit_config(with_gripper, urdf_profile))
     environment = LaunchConfiguration("environment")
     real_snapshot_file = LaunchConfiguration("real_snapshot_file")
     default_initial_positions = os.path.join(
@@ -362,11 +364,11 @@ def _build_environment(context):
 
     simulation_stack = build_simulation_stack(
         moveit_config, default_initial_positions, "false", False,
-        "simulation", session_id, with_gripper, controller_file,
+        "simulation", session_id, with_gripper, controller_file, urdf_profile,
     )
     real_stack = build_simulation_stack(
         moveit_config, real_snapshot_file, "true", True,
-        "real", session_id, with_gripper, controller_file,
+        "real", session_id, with_gripper, controller_file, urdf_profile,
     )
 
     pose_gate = Node(
@@ -380,6 +382,7 @@ def _build_environment(context):
                 "allow_collision": allow_collision,
                 "output_file": ParameterValue(real_snapshot_file, value_type=str),
                 "with_gripper": with_gripper,
+                "urdf": urdf_profile,
                 "timeout_sec": ParameterValue(LaunchConfiguration("real_snapshot_timeout_sec"), value_type=float),
             }
         ],
@@ -387,7 +390,10 @@ def _build_environment(context):
     )
     robot_bridge = Node(
         package='mycobotpro450_gazeboros2', executable='pro450_robot_bridge.py',
-        output='screen', parameters=[{'use_sim_time': False, 'with_gripper': with_gripper, 'allow_collision': allow_collision}],
+        output='screen', parameters=[{
+            'use_sim_time': False, 'with_gripper': with_gripper,
+            'allow_collision': allow_collision, 'urdf': urdf_profile,
+        }],
         condition=IfCondition(PythonExpression(["'", environment, "' == 'real'"])),
     )
     start_real_stack_after_snapshot = RegisterEventHandler(
@@ -445,6 +451,7 @@ def _build_environment(context):
                     "session_id": session_id,
                     "with_gripper": with_gripper,
                     "allow_collision": allow_collision,
+                    "urdf": urdf_profile,
                 }],
             ),
             pose_gate,
@@ -460,5 +467,7 @@ def generate_launch_description():
         DeclareLaunchArgument("with_gripper", default_value="false", choices=["true", "false"]),
         DeclareLaunchArgument("allow_collision", default_value="false", choices=["true", "false"],
                               description="Real mode only: bypass project collision and ground checks."),
+        DeclareLaunchArgument("urdf", default_value="v1", choices=["v1", "v2"],
+                              description="Pro450 model structure: v1 (legacy) or v2 (new)."),
         OpaqueFunction(function=_build_environment),
     ])

@@ -23,7 +23,10 @@ from pro450_sdk_adapter import Pro450Client
 from pro450_session_support import read_initial_snapshot
 from pro450_broker_support import FeatureLease, KEYBOARD_MOTION_METHODS
 from pro450_real_mirror import RealPoseBuffer
-from pro450_configuration import FEEDBACK_LIMITS_DEG, configure_node
+from pro450_configuration import (
+    configure_node, hardware_feedback_to_model_deg, hardware_joint_target,
+    model_to_hardware_deg,
+)
 from pro450_control_logging import ControlLog, emit_log
 from pro450_drag_support import set_drag_mode_checked
 from pro450_tool_reference import ToolReferenceContext
@@ -65,7 +68,8 @@ class RobotBridge(Node):
             self.tool_reference = ToolReferenceContext(self.sdk)
             # Startup clears errors once but sends no motion or motor-enable calls.
             self.get_logger().info('Startup: clearing controller errors once before stable pose acquisition.')
-            self.initial_pose = read_initial_snapshot(self.sdk, with_gripper=self.with_gripper)
+            self.initial_pose = read_initial_snapshot(
+                self.sdk, with_gripper=self.with_gripper, urdf=self.urdf_profile)
             self.gripper = self.initial_pose[6] if self.with_gripper else None
             self.stamps = {kind: self.sdk.sample_time(kind) for kind in (('arm', 'gripper') if self.with_gripper else ('arm',))}
             if self.with_gripper and self.stamps['gripper'] is not None:
@@ -115,7 +119,8 @@ class RobotBridge(Node):
         try:
             state = json.loads(msg.data)
             if state.get('environment') == 'real':
-                self.environment_ready = state.get('ready') is True
+                self.environment_ready = (
+                    state.get('ready') is True and state.get('urdf') == self.urdf_profile)
                 self.environment_seen = time.monotonic()
         except (ValueError, TypeError):
             pass
@@ -145,14 +150,9 @@ class RobotBridge(Node):
             value, error = None, ''
             try:
                 with self.hardware_lock:
-                    value = self.sdk.get_angles()
+                    raw_angles = self.sdk.get_angles()
                     stamp = self.sdk.sample_time('arm')
-                    valid = (isinstance(value, (list, tuple)) and len(value) == 6
-                             and all(not isinstance(v, bool) and isinstance(v, (int, float))
-                                     and math.isfinite(v) and lo <= v <= hi
-                                     for v, (lo, hi) in zip(value, FEEDBACK_LIMITS_DEG)))
-                    if not valid:
-                        raise RuntimeError('Pro450 arm feedback violates model joint limits')
+                    value = hardware_feedback_to_model_deg(raw_angles, self.urdf_profile)
                     if stamp is not None:
                         self.stamps['arm'] = stamp
                         pose = [math.radians(v) for v in value] + ([self.gripper] if self.with_gripper else [])
@@ -238,7 +238,7 @@ class RobotBridge(Node):
                 raise RuntimeError('Gripper operations are unavailable in the arm-only environment')
             if method == 'get_capabilities':
                 result = {'with_gripper': self.with_gripper, 'joints': self.command_joints,
-                          'allow_collision': self.allow_collision}
+                          'allow_collision': self.allow_collision, 'urdf': self.urdf_profile}
             elif method == 'heartbeat':
                 self.lease.touch(req.token)
                 result = True
@@ -304,6 +304,16 @@ class RobotBridge(Node):
                             raise ValueError('Keyboard clear error takes no arguments')
                         if method == 'get_control_mode' and (args or kwargs):
                             raise ValueError('Drag control mode query takes no arguments')
+                        hardware_args = list(args)
+                        if method == 'send_angles':
+                            hardware_args[0] = hardware_joint_target(args[0], self.urdf_profile)
+                        elif method == 'is_in_position':
+                            mode = args[1] if len(args) > 1 else kwargs.get('mode', 0)
+                            if mode == 0:
+                                if args:
+                                    hardware_args[0] = model_to_hardware_deg(args[0], self.urdf_profile)
+                                else:
+                                    kwargs['data'] = model_to_hardware_deg(kwargs['data'], self.urdf_profile)
                         keyboard_motion = self.lease.feature == 'keyboard' and method in KEYBOARD_MOTION_METHODS
                         generation = kwargs.pop('_keyboard_generation', None) if keyboard_motion else None
                         barrier = self.sdk.keyboard_stop_barrier
@@ -315,7 +325,7 @@ class RobotBridge(Node):
                                         self.arm_active, self.arm_goal = True, None
                                     elif method == 'set_pro_gripper_angle':
                                         self.gripper_active = True
-                            result = getattr(self.sdk, method)(*args, **kwargs)
+                            result = getattr(self.sdk, method)(*hardware_args, **kwargs)
                             with barrier.guard(generation) if keyboard_motion else nullcontext():
                                 if self.lease.feature == 'gui':
                                     if method == 'is_in_position' and result == 1:

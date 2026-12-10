@@ -19,7 +19,7 @@ from PyQt5.QtWidgets import (QApplication, QMainWindow, QWidget, QGridLayout,
 
 from pro450_control_logging import ControlLog, command_details, track_speed
 from pro450_number_display import PositiveZeroDisplay, format_fixed
-from pro450_configuration import configure_node, JOINT_LIMITS_RAD, GRIPPER_JOINT
+from pro450_configuration import configure_node, hardware_to_model_deg, GRIPPER_JOINT
 
 
 HOME_JOINTS_DEG = (0., -10., -123., 45., 0., 0.)
@@ -100,8 +100,10 @@ class ControlWindow(QMainWindow):
         layout.addLayout(grid)
         self.joint_inputs, self.coord_inputs = [], []
         self.joint_feedback, self.coord_feedback = [], []
+        joint_title = ('Model joint targets / measured angles' if node.urdf_profile == 'v2'
+                       else 'Joint targets / measured angles')
         for col, title, names, unit, inputs, feedback in (
-                (0, 'Joint targets / measured angles', [f'Joint {i}' for i in range(1, 7)], '°', self.joint_inputs, self.joint_feedback),
+                (0, joint_title, [f'Joint {i}' for i in range(1, 7)], '°', self.joint_inputs, self.joint_feedback),
                 (1, 'Cartesian targets / measured pose', ['X', 'Y', 'Z', 'RX', 'RY', 'RZ'], None, self.coord_inputs, self.coord_feedback)):
             group, inner = QGroupBox(title), QGridLayout()
             group.setLayout(inner)
@@ -113,7 +115,7 @@ class ControlWindow(QMainWindow):
                 spin.setDecimals(2)
                 spin.setSingleStep(1.)
                 if col == 0:
-                    lo, hi = JOINT_LIMITS_RAD[i]
+                    lo, hi = node.joint_limits[i]
                     spin.setRange(math.degrees(lo), math.degrees(hi))
                 else:
                     if i < 3:
@@ -190,7 +192,7 @@ class ControlWindow(QMainWindow):
 
     def send_home(self):
         self.log.event('Home requested.')
-        self.send('joints', list(HOME_JOINTS_DEG))
+        self.send('joints', hardware_to_model_deg(HOME_JOINTS_DEG, self.node.urdf_profile))
 
     def send_gripper(self):
         self.gripper_target.interpretText()

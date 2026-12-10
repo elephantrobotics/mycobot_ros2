@@ -50,7 +50,8 @@ class GuiBackend(CollisionCheck, Node):
         self.worker = None
         # This proxy claims the already-running real public bridge; it never
         # constructs an SDK connection or powers/enables any motor.
-        self.mc = PublicPro450Client(feature='gui', with_gripper=self.with_gripper, allow_collision=self.allow_collision)
+        self.mc = PublicPro450Client(feature='gui', with_gripper=self.with_gripper,
+                                     allow_collision=self.allow_collision, urdf=self.urdf_profile)
         self.validity_client = self.create_client(GetStateValidity, '/check_state_validity')
         self.collision_depth_tolerance_m = DEFAULT_COLLISION_DEPTH_TOLERANCE_M
         self._joint_pose_reader = RealPoseReader(

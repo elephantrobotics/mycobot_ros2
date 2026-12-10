@@ -4,7 +4,7 @@ from contextlib import nullcontext
 import math
 import threading
 import time
-from pro450_configuration import FEEDBACK_LIMITS_DEG, LIMITS_DEG
+from pro450_configuration import FEEDBACK_LIMITS_DEG, LIMITS_DEG, hardware_to_model_deg
 from pro450_broker_support import KeyboardCommandCancelled
 
 
@@ -19,7 +19,7 @@ DEFAULT_HOME_POSE_DEG = (0., -10., -123., 45., 0., 0.)
 
 class CartesianKeyboardTransport:
     def __init__(self, sdk, with_gripper=True, clock=time.monotonic, report=None, allow_collision=False,
-                 pose_validator=None):
+                 pose_validator=None, urdf='v1'):
         self.sdk, self.with_gripper, self.clock = sdk, with_gripper, clock
         self.pose_validator = pose_validator
         from pro450_configuration import collision_policy
@@ -30,7 +30,8 @@ class CartesianKeyboardTransport:
         self.armed = False
         self.gear = 2
         self.desired = self.active = None
-        self.home_pose = DEFAULT_HOME_POSE_DEG
+        self.init_pose = tuple(hardware_to_model_deg(INIT_POSE_DEG, urdf))
+        self.home_pose = tuple(hardware_to_model_deg(DEFAULT_HOME_POSE_DEG, urdf))
         self.pose_request = self.pose_active = None
         self.save_home_requested = False
         self.clear_errors_requested = False
@@ -134,7 +135,7 @@ class CartesianKeyboardTransport:
                 return 'rejected: only X is allowed'
             if not self.idle():
                 return 'rejected: stop the current command before requesting a pose'
-            target = INIT_POSE_DEG if name == 'Init' else self.home_pose
+            target = self.init_pose if name == 'Init' else self.home_pose
             self.pose_request = (name, tuple(target), SPEED_GEARS[self.gear - 1])
             self.last_keepalive = self.clock()
             self.epoch += 1

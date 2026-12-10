@@ -62,7 +62,8 @@ class ControlSession(Node):
         directory = Path(get_package_prefix(PACKAGE)) / 'lib' / PACKAGE
         for command in control_commands(self.feature, self.environment, directory, sys.executable,
                                         with_gripper=self.latch.state['with_gripper'],
-                                        allow_collision=self.latch.state.get('allow_collision', False)):
+                                        allow_collision=self.latch.state.get('allow_collision', False),
+                                        urdf=self.latch.state['urdf']):
             self.children.append(subprocess.Popen(command, start_new_session=True))
         self.get_logger().info(f'{self.feature}: public environment ready; control programs started.')
 

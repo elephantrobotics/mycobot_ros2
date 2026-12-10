@@ -229,7 +229,9 @@ class SliderControl(CollisionCheck, Node):
                 f"Connecting to Pro450 @ {self.pro450_ip}:{self.pro450_port}"
             )
             self.mc = Pro450Client(self.pro450_ip, self.pro450_port,
-                                   feedback_hz=float(self.get_parameter("feedback_hz").value), feature="slider", with_gripper=self.with_gripper, allow_collision=self.allow_collision)
+                                   feedback_hz=float(self.get_parameter("feedback_hz").value),
+                                   feature="slider", with_gripper=self.with_gripper,
+                                   allow_collision=self.allow_collision, urdf=self.urdf_profile)
             power_state = self.mc.is_power_on()
             if power_state != 1:
                 raise RuntimeError(

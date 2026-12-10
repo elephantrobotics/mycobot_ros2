@@ -6,7 +6,10 @@ import subprocess
 import threading
 import time
 
-from pro450_configuration import ARM_JOINTS, FEEDBACK_LIMITS_DEG, joints, require_flag, collision_policy
+from pro450_configuration import (
+    ARM_JOINTS, collision_policy, hardware_feedback_to_model_deg, joints,
+    require_flag, require_urdf,
+)
 JOINTS = joints(True)
 
 
@@ -22,6 +25,9 @@ class EnvironmentLatch:
         if state.get('environment') != self.environment:
             raise RuntimeError('Control and environment modes do not match')
         require_flag(state.get('with_gripper'))
+        urdf = require_urdf(state.get('urdf'))
+        if self.state is not None and urdf != self.state['urdf']:
+            raise RuntimeError('URDF profile changed; restart the control launch')
         policy = collision_policy(state.get('allow_collision', False))
         if policy and self.environment != 'real':
             raise ValueError('allow_collision is supported only by the real environment')
@@ -44,7 +50,7 @@ class EnvironmentLatch:
         return self.fresh() and self.state.get('ready') is True
 
 
-def read_initial_snapshot(sdk, clock=time.monotonic, sleep=time.sleep, with_gripper=True):
+def read_initial_snapshot(sdk, clock=time.monotonic, sleep=time.sleep, with_gripper=True, urdf="v1"):
     """Clear errors once, then acquire a stable pose without motion/enable."""
     if sdk.is_power_on() != 1:
         raise RuntimeError('Pro450 is not powered; automatic power-on is forbidden')
@@ -58,14 +64,11 @@ def read_initial_snapshot(sdk, clock=time.monotonic, sleep=time.sleep, with_grip
     for index in range(5):
         if sdk.is_moving() != 0:
             raise RuntimeError('Pro450 must be stationary for the initial snapshot')
-        angles = sdk.get_angles()
-        if not isinstance(angles, (list, tuple)) or len(angles) != 6:
-            raise RuntimeError('Incomplete initial joint feedback')
-        if any(isinstance(v, bool) or not isinstance(v, (int, float)) or
-               not math.isfinite(v) or not lo <= v <= hi
-               for v, (lo, hi) in zip(angles, FEEDBACK_LIMITS_DEG)):
-            raise RuntimeError('Invalid initial joint feedback')
-        samples.append(list(angles))
+        try:
+            angles = hardware_feedback_to_model_deg(sdk.get_angles(), urdf)
+        except ValueError as exc:
+            raise RuntimeError(f"Invalid initial joint feedback: {exc}") from exc
+        samples.append(angles)
         if index < 4:
             sleep(0.2)
     if any(max(p[i] for p in samples) - min(p[i] for p in samples) > 0.2
@@ -75,11 +78,12 @@ def read_initial_snapshot(sdk, clock=time.monotonic, sleep=time.sleep, with_grip
     # Confirm the arm stayed still during a possibly slow gripper read.
     if sdk.is_moving() != 0:
         raise RuntimeError('Pro450 moved during the initial snapshot')
-    final = sdk.get_angles()
-    if (not isinstance(final, (list, tuple)) or len(final) != 6 or
-            any(not isinstance(v, (int, float)) or isinstance(v, bool)
-                or not math.isfinite(v) or not lo <= v <= hi or abs(v - old) > 0.2
-                for v, old, (lo, hi) in zip(final, samples[-1], FEEDBACK_LIMITS_DEG))):
+
+    try:
+        final = hardware_feedback_to_model_deg(sdk.get_angles(), urdf)
+    except ValueError as exc:
+        raise RuntimeError(f"Invalid final joint feedback: {exc}") from exc
+    if any(abs(value - old) > 0.2 for value, old in zip(final, samples[-1])):
         raise RuntimeError('Pro450 pose changed during the initial snapshot')
     return [math.radians(v) for v in final] + ([gripper / 100.0] if with_gripper else [])
 
@@ -124,7 +128,7 @@ def read_initial_gripper(sdk, clock=time.monotonic, sleep=time.sleep, timeout=10
     return result['value']
 
 
-def control_commands(feature, environment, executable_directory, python, with_gripper=True, allow_collision=False):
+def control_commands(feature, environment, executable_directory, python, with_gripper=True, allow_collision=False, urdf='v1'):
     """Explicit process allowlist: no Gazebo, MoveIt or additional SDK owner."""
     from pathlib import Path
     root = Path(executable_directory)
@@ -133,7 +137,8 @@ def control_commands(feature, environment, executable_directory, python, with_gr
         raise ValueError('allow_collision is supported only by the real environment')
     def command(script, parameters):
         parameters = dict(parameters, with_gripper='true' if require_flag(with_gripper) else 'false',
-                          allow_collision='true' if policy else 'false')
+                          allow_collision='true' if policy else 'false',
+                          urdf=require_urdf(urdf))
         args = [python, '-B', str(root / script), '--ros-args']
         for name, value in parameters.items():
             args.extend(['-p', f'{name}:={value}'])

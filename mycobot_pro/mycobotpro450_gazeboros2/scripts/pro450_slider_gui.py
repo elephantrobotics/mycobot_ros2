@@ -178,7 +178,7 @@ class Pro450SliderWindow(QMainWindow):
         self.setCentralWidget(root)
         outer = QVBoxLayout(root)
 
-        joint_group = QGroupBox("Joint Targets")
+        joint_group = QGroupBox("Model Joint Targets" if self.node.urdf_profile == "v2" else "Joint Targets")
         grid = QGridLayout(joint_group)
         grid.addWidget(QLabel("Joint"), 0, 0)
         grid.addWidget(QLabel("Target (rad)"), 0, 1)

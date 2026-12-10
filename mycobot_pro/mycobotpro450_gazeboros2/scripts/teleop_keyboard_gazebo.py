@@ -37,7 +37,8 @@ class TeleopKeyboard(CollisionCheck, Node):
         self._clear_errors_on_exit = False
         self._pose_validation_cancelled = lambda: self._closing
         try:
-            self.mc = PublicPro450Client(feature='keyboard', with_gripper=self.with_gripper, allow_collision=self.allow_collision)
+            self.mc = PublicPro450Client(feature='keyboard', with_gripper=self.with_gripper,
+                                         allow_collision=self.allow_collision, urdf=self.urdf_profile)
             self._clear_errors_on_exit = True
             self._clear_lifecycle_errors('Startup')
             self.validity_client = self.create_client(GetStateValidity, '/check_state_validity')
@@ -47,7 +48,8 @@ class TeleopKeyboard(CollisionCheck, Node):
                 report=self.get_logger().debug)
             self.real_transport = CartesianKeyboardTransport(self.mc, self.with_gripper, report=self.log.event,
                                                               allow_collision=self.allow_collision,
-                                                              pose_validator=self._validate_pose_path)
+                                                              pose_validator=self._validate_pose_path,
+                                                              urdf=self.urdf_profile)
             self._real_thread = threading.Thread(target=self.real_transport.run, daemon=True)
             self._real_thread.start()
             self.log.event('Cartesian keyboard ready: base frame; controls locked. Press M to unlock.')

@@ -1,6 +1,8 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="firefighter">
     <xacro:arg name="with_gripper" default="true" />
+    <xacro:arg name="urdf" default="v1" />
+    <xacro:property name="pro450_urdf_profile" value="$(arg urdf)" />
     <!-- Internal mirror setting; simulation and MoveIt retain normal collisions. -->
     <xacro:arg name="gazebo_contact_response" default="true" />
     <xacro:arg name="controller_config_file" default="$(find mycobotpro450_gazeboros2)/config/ros2_controllers.yaml" />
@@ -11,7 +13,17 @@
     <xacro:arg name="collision_mesh_dir" default="collision_exact" />
 
     <!-- Import firefighter urdf file -->
-    <xacro:include filename="$(find mycobotpro450_gazeboros2)/config/mycobot_pro_450_force_gripper.urdf" />
+    <xacro:if value="${pro450_urdf_profile == 'v1'}">
+        <xacro:include filename="mycobot_pro_450_force_gripper.urdf" />
+    </xacro:if>
+    <xacro:if value="${pro450_urdf_profile == 'v2'}">
+        <xacro:if value="$(arg with_gripper)">
+            <xacro:include filename="v2/gripper.urdf.xacro" />
+        </xacro:if>
+        <xacro:unless value="$(arg with_gripper)">
+            <xacro:include filename="v2/arm.urdf.xacro" />
+        </xacro:unless>
+    </xacro:if>
 
     <!-- Import control_xacro -->
     <xacro:include filename="firefighter.ros2_control.xacro" />

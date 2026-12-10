@@ -18,7 +18,8 @@ class PublicPro450Client:
     public_feedback = True
 
     def __init__(self, ip=None, netport=None, debug=False, feedback_hz=10.,
-                 ownership_timeout=15., feature='slider', with_gripper=True, allow_collision=False):
+                 ownership_timeout=15., feature='slider', with_gripper=True,
+                 allow_collision=False, urdf='v1'):
         self.owner_token = uuid.uuid4().hex
         self.feature = feature
         self._call_lock = threading.Lock()
@@ -45,7 +46,7 @@ class PublicPro450Client:
         try:
             if not self.client.wait_for_service(timeout_sec=5.):
                 raise RuntimeError('Public robot service unavailable; start slider.launch.py environment:=real')
-            from pro450_configuration import joints, require_flag, collision_policy
+            from pro450_configuration import joints, require_flag, collision_policy, require_urdf
             self.with_gripper = require_flag(with_gripper)
             self.allow_collision = collision_policy(allow_collision)
             capabilities = self._rpc('get_capabilities')
@@ -54,6 +55,8 @@ class PublicPro450Client:
                 raise RuntimeError('Public robot installation profile does not match this feature')
             if collision_policy(capabilities.get('allow_collision', False)) is not self.allow_collision:
                 raise RuntimeError('Public collision policy does not match this feature; restart the control launch')
+            if require_urdf(capabilities.get('urdf')) != require_urdf(urdf):
+                raise RuntimeError('Public URDF profile does not match this feature; restart the control launch')
             claim = self._rpc('claim', [feature])
             if feature == 'keyboard':
                 self._keyboard_generation = claim['generation']

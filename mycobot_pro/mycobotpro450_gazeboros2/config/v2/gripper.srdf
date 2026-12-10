@@ -1,0 +1,61 @@
+<?xml version='1.0' encoding='utf-8'?>
+<robot name="firefighter">
+    <group name="arm">
+        <chain base_link="base" tip_link="link6" />
+    </group>
+    <group name="gripper">
+        <joint name="gripper_controller" />
+    </group>
+    <group_state name="init_pose" group="arm">
+        <joint name="joint1" value="0" />
+        <joint name="joint2" value="0" />
+        <joint name="joint3" value="0" />
+        <joint name="joint4" value="0" />
+        <joint name="joint5" value="0" />
+        <joint name="joint6" value="0" />
+    </group_state>
+    <group_state name="open" group="gripper">
+        <joint name="gripper_controller" value="1" />
+    </group_state>
+    <group_state name="close" group="gripper">
+        <joint name="gripper_controller" value="0" />
+    </group_state>
+    <end_effector name="gripper" parent_link="link6" group="gripper" parent_group="arm" />
+    <passive_joint name="FJL1" />
+    <passive_joint name="FJL2" />
+    <passive_joint name="SLL" />
+    <passive_joint name="SLR" />
+    <passive_joint name="FJR2" />
+    <disable_collisions link1="FJL1_Link" link2="FJL2_Link" reason="Adjacent" />
+    <disable_collisions link1="FJL1_Link" link2="FJR1-Link" reason="Never" />
+    <disable_collisions link1="FJL1_Link" link2="FJR2_Link" reason="Never" />
+    <disable_collisions link1="FJL1_Link" link2="link6" reason="Adjacent" />
+    <disable_collisions link1="FJL1_Link" link2="SLL_Link" reason="Never" />
+    <disable_collisions link1="FJL1_Link" link2="SLR_Link" reason="Never" />
+    <disable_collisions link1="FJL1_Link" link2="fix_Link" reason="Never" />
+    <disable_collisions link1="FJL2_Link" link2="FJR1-Link" reason="Never" />
+    <disable_collisions link1="FJL2_Link" link2="FJR2_Link" reason="Never" />
+    <disable_collisions link1="FJL2_Link" link2="SLL_Link" reason="Never" />
+    <disable_collisions link1="FJL2_Link" link2="SLR_Link" reason="Never" />
+    <disable_collisions link1="FJL2_Link" link2="fix_Link" reason="Never" />
+    <disable_collisions link1="FJR1-Link" link2="FJR2_Link" reason="Adjacent" />
+    <disable_collisions link1="FJR1-Link" link2="link6" reason="Adjacent" />
+    <disable_collisions link1="FJR1-Link" link2="SLL_Link" reason="Never" />
+    <disable_collisions link1="FJR1-Link" link2="SLR_Link" reason="Never" />
+    <disable_collisions link1="FJR1-Link" link2="fix_Link" reason="Never" />
+    <disable_collisions link1="FJR2_Link" link2="SLL_Link" reason="Never" />
+    <disable_collisions link1="FJR2_Link" link2="SLR_Link" reason="Never" />
+    <disable_collisions link1="FJR2_Link" link2="fix_Link" reason="Never" />
+    <disable_collisions link1="link2" link2="link3" reason="Adjacent" />
+    <disable_collisions link1="link2" link2="link1" reason="Adjacent" />
+    <disable_collisions link1="link3" link2="link4" reason="Adjacent" />
+    <disable_collisions link1="link4" link2="link5" reason="Adjacent" />
+    <disable_collisions link1="link5" link2="link6" reason="Adjacent" />
+    <disable_collisions link1="link6" link2="SLL_Link" reason="Adjacent" />
+    <disable_collisions link1="link6" link2="SLR_Link" reason="Adjacent" />
+    <disable_collisions link1="link6" link2="fix_Link" reason="Adjacent" />
+    <disable_collisions link1="SLL_Link" link2="SLR_Link" reason="Never" />
+    <disable_collisions link1="SLL_Link" link2="fix_Link" reason="Never" />
+    <disable_collisions link1="SLR_Link" link2="fix_Link" reason="Never" />
+    <disable_collisions link1="base" link2="link1" reason="Adjacent" />
+</robot>
