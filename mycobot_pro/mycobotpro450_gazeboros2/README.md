@@ -43,6 +43,8 @@ nc -vz -w 3 192.168.0.230 4500
 
 ## 公共环境
 
+使用 v1 结构的 Pro450 机械臂：
+
 如果机械臂选择末端装有myGripper F100 力控夹爪，则调用以下指令拉起公共环境：
 
 ```bash
@@ -82,6 +84,18 @@ ros2 launch mycobotpro450_gazeboros2 slider.launch.py environment:=real with_gri
 - 该模式仅临时用于坐标运动导致机械臂本体陷入水平面以下的特殊情况。脱离异常区域后，请切换回正常公共环境使用机械臂。
 - 本工程的坐标运动仅限制末端不陷入水平面以下。具体见键盘控制的操作说明。
 
+v2 新结构 Pro450 机械臂适配：
+
+在所有 `ros2 launch` 指令后追加 `urdf` 参数。可选值为 `v1`、`v2`；不传该参数时，默认使用 v1 旧结构。v2 新结构的启动示例如下：
+
+```bash
+# 真机环境 带夹爪 v2 新结构
+ros2 launch mycobotpro450_gazeboros2 slider.launch.py environment:=real with_gripper:=true urdf:=v2
+
+# 真机环境 不带夹爪 应急环境 v2 新结构
+ros2 launch mycobotpro450_gazeboros2 slider.launch.py environment:=real with_gripper:=false allow_collision:=true urdf:=v2
+```
+
 ## 滑块与随机目标
 
 公共环境就绪后，另开终端：
@@ -91,7 +105,7 @@ ros2 launch mycobotpro450_gazeboros2 slider_control_gazebo.launch.py environment
 # 纯仿真时使用 environment:=simulation
 ```
 
-- 启动成功后，会拉起用于`滑块和随机数操作`的 Qt 界面，界面和实际功能会自动适配公共环境是否有 myGripper F100 力控夹爪的情况。
+- 启动成功后，会拉起用于 `滑块和随机数操作` 的 Qt 界面。界面和实际功能会自动适配公共环境是否装有 myGripper F100 力控夹爪，以及机械臂的新旧结构。
 - `Randomize Target` 按钮用于生成六轴与夹爪的随机角度。
 - `Zero Target` 按钮用于生成机械臂的零位关节角度。
 - 移动滑块、生成随机目标、回零生成关节角度后，均需点击 `Execute` 按钮，机械臂才会运动。
@@ -106,7 +120,7 @@ ros2 launch mycobotpro450_gazeboros2 slider_control_gazebo.launch.py environment
 ros2 launch mycobotpro450_gazeboros2 teleop_keyboard.launch.py
 ```
 
-- 启动成功后，会拉起用于`键盘控制`的 Qt 界面，界面和实际功能会自动适配公共环境是否有 myGripper F100 力控夹爪的情况。
+- 启动成功后，会拉起用于 `键盘控制` 的 Qt 界面。界面和实际功能会自动适配公共环境是否装有 myGripper F100 力控夹爪，以及机械臂的新旧结构。
 - 装有 myGripper F100 力控夹爪时，该控制器进行坐标运动的末端会自动延伸至夹爪末端。
 
 仅支持真机。
@@ -146,7 +160,7 @@ ros2 launch mycobotpro450_gazeboros2 drag_follow_gazebo.launch.py
 
 仅支持真机。
 
-- 启动成功后，会拉起用于`拖动跟随`的 Qt 界面，界面和实际功能会自动适配公共环境是否有 myGripper F100 力控夹爪的情况。
+- 启动成功后，会拉起用于 `拖动跟随` 的 Qt 界面。界面和实际功能会自动适配公共环境是否装有 myGripper F100 力控夹爪，以及机械臂的新旧结构。
 - `M`：控制六轴进入或退出零力拖动模式，并控制夹爪使能或失能。六轴进入零力拖动模式后，托住机械臂手动拖动；夹爪失能后可手动掰动。Gazebo 公共环境中的机械臂跟随真机运动。再次按下 `M`，锁紧六轴和夹爪。
 - `Q`：关闭窗口退出。
 - 拖动跟随期间，如果关节超限，LED 光圈会变为蓝色。此时仍可正常失能关节并运动。退出拖动跟随界面前，**请将机械臂运动到零位附近**，并确认关节未超限。程序退出时会自动清除错误并退出零力拖动模式；确认听到咔咔声后，再执行其他操作。
@@ -161,7 +175,7 @@ ros2 launch mycobotpro450_gazeboros2 gui_control_gazebo.launch.py
 
 仅支持真机。
 
-- 启动成功后，会拉起用于 `GUI 控制` 的 Qt 界面，界面和实际功能会自动适配公共环境是否有 myGripper F100 力控夹爪。
+- 启动成功后，会拉起用于 `GUI 控制` 的 Qt 界面。界面和实际功能会自动适配公共环境是否装有 myGripper F100 力控夹爪，以及机械臂的新旧结构。
 - 装有 myGripper F100 力控夹爪时，该控制器进行坐标运动的末端会自动延伸至夹爪末端。
 - 坐标控制需先点击 `Home`，进入坐标控制 Home 位后再开始坐标运动。该按钮也可用于脱离奇异位姿。
 - 输入速度、目标角度或坐标后，点击 `Set Gripper`、`Set Joints` 或 `Set Coordinates`，执行相应运动。
