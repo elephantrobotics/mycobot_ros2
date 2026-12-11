@@ -171,11 +171,17 @@ class PublicPro450Client:
                 self._angle_sample.stamp = [sample.monotonic, sample.wall_time]
                 self._stamps['arm'] = self._angle_sample.stamp
                 return list(sample.angles)
+        return self._read_arm_packet()['value']
+
+    def get_hardware_angles(self):
+        return self._read_arm_packet().get('hardware_angles')
+
+    def _read_arm_packet(self):
         packet = self._rpc('get_angles', [self._rpc_sequence])
         self._rpc_sequence = packet['sequence']
         if packet['error']:
             raise RuntimeError(packet['error'])
-        return packet['value']
+        return packet
 
     def sample_time(self, kind):
         if self.feature == 'keyboard' and kind == 'arm':

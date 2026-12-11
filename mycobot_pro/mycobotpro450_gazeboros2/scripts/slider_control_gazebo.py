@@ -34,7 +34,7 @@ from pro450_collision_check import (
 DEFAULT_PRO450_IP = "192.168.0.232"
 DEFAULT_PRO450_PORT = 4500
 
-from pro450_configuration import ARM_JOINTS, GRIPPER_JOINT, FEEDBACK_LIMITS_DEG, joints, configure_node
+from pro450_configuration import ARM_JOINTS, GRIPPER_JOINT, model_arm_limits_deg, joints, configure_node
 COMMAND_JOINTS = joints(True)
 MAX_VELOCITY_RAD_S = [1.0] * 7
 MIN_TRAJECTORY_DURATION = 0.5
@@ -284,12 +284,12 @@ class SliderControl(CollisionCheck, Node):
 
 
 
-    @staticmethod
-    def _validate_real_angles(angles):
+    def _validate_real_angles(self, angles):
         if not isinstance(angles, (list, tuple)) or len(angles) != len(ARM_JOINTS):
             raise RuntimeError(f"invalid joint angle response: {angles!r}")
         result = []
-        for name, raw_value, (lower_deg, upper_deg) in zip(ARM_JOINTS, angles, FEEDBACK_LIMITS_DEG):
+        limits = model_arm_limits_deg(self.urdf_profile, feedback=True)
+        for name, raw_value, (lower_deg, upper_deg) in zip(ARM_JOINTS, angles, limits):
             if isinstance(raw_value, bool) or not isinstance(raw_value, (int, float)):
                 raise RuntimeError(f"invalid {name} angle: {raw_value!r}")
             value = float(raw_value)

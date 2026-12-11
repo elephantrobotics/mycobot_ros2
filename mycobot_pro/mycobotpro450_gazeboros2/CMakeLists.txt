@@ -31,6 +31,7 @@ install(DIRECTORY config DESTINATION share/${PROJECT_NAME})
 install(FILES .setup_assistant DESTINATION share/${PROJECT_NAME})
 
 install(PROGRAMS
+  scripts/compare_v2_moveit_collision.py
   scripts/activate_gazebo_controllers.py
   scripts/pro450_gui_backend.py
   scripts/pro450_control_gui.py

@@ -7,9 +7,8 @@
     <xacro:arg name="gazebo_contact_response" default="true" />
     <xacro:arg name="controller_config_file" default="$(find mycobotpro450_gazeboros2)/config/ros2_controllers.yaml" />
     <xacro:arg name="initial_positions_file" default="initial_positions.yaml" />
-    <!-- MoveIt uses collision_exact by default. Gazebo overrides this with
-         collision_gazebo because ODE is unstable with dynamic non-convex,
-         high-triangle collision meshes. -->
+    <!-- collision_exact selects the default MoveIt surface. For v2 the
+         launch can select the original meshes for comparison. -->
     <xacro:arg name="collision_mesh_dir" default="collision_exact" />
 
     <!-- Import firefighter urdf file -->

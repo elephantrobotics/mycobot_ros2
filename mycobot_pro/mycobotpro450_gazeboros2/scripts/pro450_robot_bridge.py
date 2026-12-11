@@ -24,8 +24,7 @@ from pro450_session_support import read_initial_snapshot
 from pro450_broker_support import FeatureLease, KEYBOARD_MOTION_METHODS
 from pro450_real_mirror import RealPoseBuffer
 from pro450_configuration import (
-    configure_node, hardware_feedback_to_model_deg, hardware_joint_target,
-    model_to_hardware_deg,
+    configure_node, hardware_feedback_to_model_deg, hardware_joint_target, model_to_hardware_deg,
 )
 from pro450_control_logging import ControlLog, emit_log
 from pro450_drag_support import set_drag_mode_checked
@@ -49,7 +48,7 @@ class RobotBridge(Node):
         self.stop_event = threading.Event()
         self.lease = FeatureLease()
         self.stamps = {}
-        self.packet = {'sequence': 0, 'value': None, 'error': 'No arm feedback'}
+        self.packet = {'sequence': 0, 'value': None, 'hardware_angles': None, 'error': 'No arm feedback'}
         self.arm_active = self.gripper_active = False
         self.arm_goal = None
         self.mirror = RealPoseBuffer(pose_size=len(self.command_joints))
@@ -147,12 +146,13 @@ class RobotBridge(Node):
                             self.release_owner(self.lease.token)
                 except Exception as exc:
                     self.get_logger().error(f'Expired feature cleanup failed: {exc}')
-            value, error = None, ''
+            value, hardware_angles, error = None, None, ''
             try:
                 with self.hardware_lock:
                     raw_angles = self.sdk.get_angles()
                     stamp = self.sdk.sample_time('arm')
                     value = hardware_feedback_to_model_deg(raw_angles, self.urdf_profile)
+                    hardware_angles = list(raw_angles)
                     if stamp is not None:
                         self.stamps['arm'] = stamp
                         pose = [math.radians(v) for v in value] + ([self.gripper] if self.with_gripper else [])
@@ -168,7 +168,8 @@ class RobotBridge(Node):
                 value, error = None, str(exc)
                 self.log_feedback_error('Arm', exc)
             with self.cache_condition:
-                self.packet = {'sequence': self.packet['sequence'] + 1, 'value': value, 'error': error}
+                self.packet = {'sequence': self.packet['sequence'] + 1, 'value': value,
+                               'hardware_angles': hardware_angles, 'error': error}
                 self.cache_condition.notify_all()
             if self.sdk._closed.is_set():
                 return
@@ -310,8 +311,8 @@ class RobotBridge(Node):
                         elif method == 'is_in_position':
                             mode = args[1] if len(args) > 1 else kwargs.get('mode', 0)
                             if mode == 0:
-                                if args:
-                                    hardware_args[0] = model_to_hardware_deg(args[0], self.urdf_profile)
+                                if hardware_args:
+                                    hardware_args[0] = model_to_hardware_deg(hardware_args[0], self.urdf_profile)
                                 else:
                                     kwargs['data'] = model_to_hardware_deg(kwargs['data'], self.urdf_profile)
                         keyboard_motion = self.lease.feature == 'keyboard' and method in KEYBOARD_MOTION_METHODS

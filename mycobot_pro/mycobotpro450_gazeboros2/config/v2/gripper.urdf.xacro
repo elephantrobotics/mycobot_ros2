@@ -26,7 +26,7 @@
         <collision>
             <origin xyz="0 0 0" rpy="0 0 0" />
             <geometry>
-                <mesh filename="${'package://mycobotpro450_gazeboros2/config/v2/collision_gazebo/gripper/base_0.stl' if pro450_v2_collision_mesh_dir == 'collision_gazebo' else 'package://mycobot_description/urdf/mycobot_pro_450/new_structure/meshes_gripper/base_link.STL'}" />
+                <mesh filename="${'package://mycobotpro450_gazeboros2/config/v2/collision_gazebo/gripper/base_0.stl' if pro450_v2_collision_mesh_dir == 'collision_gazebo' else 'package://mycobot_description/urdf/mycobot_pro_450/new_structure/meshes_gripper/base_link.STL' if pro450_v2_collision_mesh_dir == 'collision_original' else 'package://mycobotpro450_gazeboros2/config/v2/collision_moveit/gripper/base_0.stl'}" />
             </geometry>
         </collision>
     </link>
@@ -48,7 +48,7 @@
         <collision>
             <origin xyz="0 0 0" rpy="0 0 0" />
             <geometry>
-                <mesh filename="${'package://mycobotpro450_gazeboros2/config/v2/collision_gazebo/gripper/link1_0.stl' if pro450_v2_collision_mesh_dir == 'collision_gazebo' else 'package://mycobot_description/urdf/mycobot_pro_450/new_structure/meshes_gripper/link1.STL'}" />
+                <mesh filename="${'package://mycobotpro450_gazeboros2/config/v2/collision_gazebo/gripper/link1_0.stl' if pro450_v2_collision_mesh_dir == 'collision_gazebo' else 'package://mycobot_description/urdf/mycobot_pro_450/new_structure/meshes_gripper/link1.STL' if pro450_v2_collision_mesh_dir == 'collision_original' else 'package://mycobotpro450_gazeboros2/config/v2/collision_moveit/gripper/link1_0.stl'}" />
             </geometry>
         </collision>
     </link>
@@ -77,7 +77,7 @@
         <collision>
             <origin xyz="0 0 0" rpy="0 0 0" />
             <geometry>
-                <mesh filename="${'package://mycobotpro450_gazeboros2/config/v2/collision_gazebo/gripper/link2_0.stl' if pro450_v2_collision_mesh_dir == 'collision_gazebo' else 'package://mycobot_description/urdf/mycobot_pro_450/new_structure/meshes_gripper/Link2.STL'}" />
+                <mesh filename="${'package://mycobotpro450_gazeboros2/config/v2/collision_gazebo/gripper/link2_0.stl' if pro450_v2_collision_mesh_dir == 'collision_gazebo' else 'package://mycobot_description/urdf/mycobot_pro_450/new_structure/meshes_gripper/Link2.STL' if pro450_v2_collision_mesh_dir == 'collision_original' else 'package://mycobotpro450_gazeboros2/config/v2/collision_moveit/gripper/link2_0.stl'}" />
             </geometry>
         </collision>
     </link>
@@ -106,7 +106,7 @@
         <collision>
             <origin xyz="0 0 0" rpy="0 0 0" />
             <geometry>
-                <mesh filename="${'package://mycobotpro450_gazeboros2/config/v2/collision_gazebo/gripper/link3_0.stl' if pro450_v2_collision_mesh_dir == 'collision_gazebo' else 'package://mycobot_description/urdf/mycobot_pro_450/new_structure/meshes_gripper/Link3.STL'}" />
+                <mesh filename="${'package://mycobotpro450_gazeboros2/config/v2/collision_gazebo/gripper/link3_0.stl' if pro450_v2_collision_mesh_dir == 'collision_gazebo' else 'package://mycobot_description/urdf/mycobot_pro_450/new_structure/meshes_gripper/Link3.STL' if pro450_v2_collision_mesh_dir == 'collision_original' else 'package://mycobotpro450_gazeboros2/config/v2/collision_moveit/gripper/link3_0.stl'}" />
             </geometry>
         </collision>
     </link>
@@ -135,7 +135,7 @@
         <collision>
             <origin xyz="0 0 0" rpy="0 0 0" />
             <geometry>
-                <mesh filename="${'package://mycobotpro450_gazeboros2/config/v2/collision_gazebo/gripper/link4_0.stl' if pro450_v2_collision_mesh_dir == 'collision_gazebo' else 'package://mycobot_description/urdf/mycobot_pro_450/new_structure/meshes_gripper/Link4.STL'}" />
+                <mesh filename="${'package://mycobotpro450_gazeboros2/config/v2/collision_gazebo/gripper/link4_0.stl' if pro450_v2_collision_mesh_dir == 'collision_gazebo' else 'package://mycobot_description/urdf/mycobot_pro_450/new_structure/meshes_gripper/Link4.STL' if pro450_v2_collision_mesh_dir == 'collision_original' else 'package://mycobotpro450_gazeboros2/config/v2/collision_moveit/gripper/link4_0.stl'}" />
             </geometry>
         </collision>
     </link>
@@ -164,7 +164,7 @@
         <collision>
             <origin xyz="0 0 0" rpy="0 0 0" />
             <geometry>
-                <mesh filename="${'package://mycobotpro450_gazeboros2/config/v2/collision_gazebo/gripper/link5_0.stl' if pro450_v2_collision_mesh_dir == 'collision_gazebo' else 'package://mycobot_description/urdf/mycobot_pro_450/new_structure/meshes_gripper/Link5.STL'}" />
+                <mesh filename="${'package://mycobotpro450_gazeboros2/config/v2/collision_gazebo/gripper/link5_0.stl' if pro450_v2_collision_mesh_dir == 'collision_gazebo' else 'package://mycobot_description/urdf/mycobot_pro_450/new_structure/meshes_gripper/Link5.STL' if pro450_v2_collision_mesh_dir == 'collision_original' else 'package://mycobotpro450_gazeboros2/config/v2/collision_moveit/gripper/link5_0.stl'}" />
             </geometry>
         </collision>
     </link>
@@ -193,7 +193,7 @@
         <collision>
             <origin xyz="0 0 0" rpy="0 0 0" />
             <geometry>
-                <mesh filename="${'package://mycobotpro450_gazeboros2/config/v2/collision_gazebo/gripper/link6_0.stl' if pro450_v2_collision_mesh_dir == 'collision_gazebo' else 'package://mycobot_description/urdf/mycobot_pro_450/new_structure/meshes_gripper/Link6.STL'}" />
+                <mesh filename="${'package://mycobotpro450_gazeboros2/config/v2/collision_gazebo/gripper/link6_0.stl' if pro450_v2_collision_mesh_dir == 'collision_gazebo' else 'package://mycobot_description/urdf/mycobot_pro_450/new_structure/meshes_gripper/Link6.STL' if pro450_v2_collision_mesh_dir == 'collision_original' else 'package://mycobotpro450_gazeboros2/config/v2/collision_moveit/gripper/link6_0.stl'}" />
             </geometry>
         </collision>
     </link>
@@ -222,7 +222,7 @@
         <collision>
             <origin xyz="0 0 0" rpy="0 0 0" />
             <geometry>
-                <mesh filename="${'package://mycobotpro450_gazeboros2/config/v2/collision_gazebo/gripper/FJR1-Link_0.stl' if pro450_v2_collision_mesh_dir == 'collision_gazebo' else 'package://mycobot_description/urdf/mycobot_pro_450/new_structure/meshes_gripper/FJR1-Link.STL'}" />
+                <mesh filename="${'package://mycobotpro450_gazeboros2/config/v2/collision_gazebo/gripper/FJR1-Link_0.stl' if pro450_v2_collision_mesh_dir == 'collision_gazebo' else 'package://mycobot_description/urdf/mycobot_pro_450/new_structure/meshes_gripper/FJR1-Link.STL' if pro450_v2_collision_mesh_dir == 'collision_original' else 'package://mycobotpro450_gazeboros2/config/v2/collision_moveit/gripper/FJR1-Link_0.stl'}" />
             </geometry>
         </collision>
     </link>
@@ -251,7 +251,7 @@
         <collision>
             <origin xyz="0 0 0" rpy="0 0 0" />
             <geometry>
-                <mesh filename="${'package://mycobotpro450_gazeboros2/config/v2/collision_gazebo/gripper/FJR2_Link_0.stl' if pro450_v2_collision_mesh_dir == 'collision_gazebo' else 'package://mycobot_description/urdf/mycobot_pro_450/new_structure/meshes_gripper/FJR2_Link.STL'}" />
+                <mesh filename="${'package://mycobotpro450_gazeboros2/config/v2/collision_gazebo/gripper/FJR2_Link_0.stl' if pro450_v2_collision_mesh_dir == 'collision_gazebo' else 'package://mycobot_description/urdf/mycobot_pro_450/new_structure/meshes_gripper/FJR2_Link.STL' if pro450_v2_collision_mesh_dir == 'collision_original' else 'package://mycobotpro450_gazeboros2/config/v2/collision_moveit/gripper/FJR2_Link_0.stl'}" />
             </geometry>
         </collision>
     </link>
@@ -281,7 +281,7 @@
         <collision>
             <origin xyz="0 0 0" rpy="0 0 0" />
             <geometry>
-                <mesh filename="${'package://mycobotpro450_gazeboros2/config/v2/collision_gazebo/gripper/SLR_Link_0.stl' if pro450_v2_collision_mesh_dir == 'collision_gazebo' else 'package://mycobot_description/urdf/mycobot_pro_450/new_structure/meshes_gripper/SLR_Link.STL'}" />
+                <mesh filename="${'package://mycobotpro450_gazeboros2/config/v2/collision_gazebo/gripper/SLR_Link_0.stl' if pro450_v2_collision_mesh_dir == 'collision_gazebo' else 'package://mycobot_description/urdf/mycobot_pro_450/new_structure/meshes_gripper/SLR_Link.STL' if pro450_v2_collision_mesh_dir == 'collision_original' else 'package://mycobotpro450_gazeboros2/config/v2/collision_moveit/gripper/SLR_Link_0.stl'}" />
             </geometry>
         </collision>
     </link>
@@ -311,7 +311,7 @@
         <collision>
             <origin xyz="0 0 0" rpy="0 0 0" />
             <geometry>
-                <mesh filename="${'package://mycobotpro450_gazeboros2/config/v2/collision_gazebo/gripper/FJL1_Link_0.stl' if pro450_v2_collision_mesh_dir == 'collision_gazebo' else 'package://mycobot_description/urdf/mycobot_pro_450/new_structure/meshes_gripper/FJL1_Link.STL'}" />
+                <mesh filename="${'package://mycobotpro450_gazeboros2/config/v2/collision_gazebo/gripper/FJL1_Link_0.stl' if pro450_v2_collision_mesh_dir == 'collision_gazebo' else 'package://mycobot_description/urdf/mycobot_pro_450/new_structure/meshes_gripper/FJL1_Link.STL' if pro450_v2_collision_mesh_dir == 'collision_original' else 'package://mycobotpro450_gazeboros2/config/v2/collision_moveit/gripper/FJL1_Link_0.stl'}" />
             </geometry>
         </collision>
     </link>
@@ -341,7 +341,7 @@
         <collision>
             <origin xyz="0 0 0" rpy="0 0 0" />
             <geometry>
-                <mesh filename="${'package://mycobotpro450_gazeboros2/config/v2/collision_gazebo/gripper/FJL2_Link_0.stl' if pro450_v2_collision_mesh_dir == 'collision_gazebo' else 'package://mycobot_description/urdf/mycobot_pro_450/new_structure/meshes_gripper/FJL2_Link.STL'}" />
+                <mesh filename="${'package://mycobotpro450_gazeboros2/config/v2/collision_gazebo/gripper/FJL2_Link_0.stl' if pro450_v2_collision_mesh_dir == 'collision_gazebo' else 'package://mycobot_description/urdf/mycobot_pro_450/new_structure/meshes_gripper/FJL2_Link.STL' if pro450_v2_collision_mesh_dir == 'collision_original' else 'package://mycobotpro450_gazeboros2/config/v2/collision_moveit/gripper/FJL2_Link_0.stl'}" />
             </geometry>
         </collision>
     </link>
@@ -371,7 +371,7 @@
         <collision>
             <origin xyz="0 0 0" rpy="0 0 0" />
             <geometry>
-                <mesh filename="${'package://mycobotpro450_gazeboros2/config/v2/collision_gazebo/gripper/SLL_Link_0.stl' if pro450_v2_collision_mesh_dir == 'collision_gazebo' else 'package://mycobot_description/urdf/mycobot_pro_450/new_structure/meshes_gripper/SLL_Link.STL'}" />
+                <mesh filename="${'package://mycobotpro450_gazeboros2/config/v2/collision_gazebo/gripper/SLL_Link_0.stl' if pro450_v2_collision_mesh_dir == 'collision_gazebo' else 'package://mycobot_description/urdf/mycobot_pro_450/new_structure/meshes_gripper/SLL_Link.STL' if pro450_v2_collision_mesh_dir == 'collision_original' else 'package://mycobotpro450_gazeboros2/config/v2/collision_moveit/gripper/SLL_Link_0.stl'}" />
             </geometry>
         </collision>
     </link>
@@ -401,7 +401,7 @@
         <collision>
             <origin xyz="0 0 0" rpy="0 0 0" />
             <geometry>
-                <mesh filename="${'package://mycobotpro450_gazeboros2/config/v2/collision_gazebo/gripper/fix_Link_0.stl' if pro450_v2_collision_mesh_dir == 'collision_gazebo' else 'package://mycobot_description/urdf/mycobot_pro_450/new_structure/meshes_gripper/fix_Link.STL'}" />
+                <mesh filename="${'package://mycobotpro450_gazeboros2/config/v2/collision_gazebo/gripper/fix_Link_0.stl' if pro450_v2_collision_mesh_dir == 'collision_gazebo' else 'package://mycobot_description/urdf/mycobot_pro_450/new_structure/meshes_gripper/fix_Link.STL' if pro450_v2_collision_mesh_dir == 'collision_original' else 'package://mycobotpro450_gazeboros2/config/v2/collision_moveit/gripper/fix_Link_0.stl'}" />
             </geometry>
         </collision>
     </link>

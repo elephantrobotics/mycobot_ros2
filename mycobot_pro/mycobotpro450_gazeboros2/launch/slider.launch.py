@@ -353,7 +353,10 @@ def _build_environment(context):
         temporary.cleanup()
         return []
     session_id = uuid.uuid4().hex
-    moveit_config = use_current_planning_start(build_moveit_config(with_gripper, urdf_profile))
+    original_collision = LaunchConfiguration("moveit_collision_mesh").perform(context) == "original"
+    moveit_config = use_current_planning_start(
+        build_moveit_config(with_gripper, urdf_profile, original_collision=original_collision)
+    )
     environment = LaunchConfiguration("environment")
     real_snapshot_file = LaunchConfiguration("real_snapshot_file")
     default_initial_positions = os.path.join(
@@ -469,5 +472,8 @@ def generate_launch_description():
                               description="Real mode only: bypass project collision and ground checks."),
         DeclareLaunchArgument("urdf", default_value="v1", choices=["v1", "v2"],
                               description="Pro450 model structure: v1 (legacy) or v2 (new)."),
+        DeclareLaunchArgument("moveit_collision_mesh", default_value="simplified",
+                              choices=["simplified", "original"],
+                              description="Select the v2 MoveIt collision mesh for comparison."),
         OpaqueFunction(function=_build_environment),
     ])

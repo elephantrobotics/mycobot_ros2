@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the Pro450 v2 Gazebo URDF, SRDF, and convex mesh assets from humble CAD."""
+"""Build the Pro450 v2 URDF, SRDF and Gazebo/MoveIt meshes from humble CAD."""
 
 import argparse
 import math
@@ -12,12 +12,14 @@ import numpy as np
 from scipy.spatial import ConvexHull, HalfspaceIntersection
 
 sys.dont_write_bytecode = True
-from pro450_configuration import ARM_JOINTS, FEEDBACK_LIMITS_RAD
+from pro450_configuration import ARM_JOINTS, init_pose_deg, joint_limits_rad
+from decimate_v2_moveit_mesh import reduce_collision_stl
 
 XACRO = 'http://www.ros.org/wiki/xacro'
 DESCRIPTION_URI = 'package://mycobot_description/urdf/mycobot_pro_450/new_structure/'
 GAZEBO_URI = 'package://mycobotpro450_gazeboros2/config/v2/'
 LINK_NAMES = {'base_link': 'base', **{f'Link{i}': f'link{i}' for i in range(1, 7)}}
+MOVEIT_TRIANGLE_BUDGET = {'arm': 55622, 'gripper': 415792}
 ET.register_namespace('xacro', XACRO)
 
 
@@ -96,7 +98,7 @@ def adapt_model(source_dir, output, variant):
         name = joint.get('name')
         limit = joint.find('limit')
         if name in ARM_JOINTS:
-            lower, upper = FEEDBACK_LIMITS_RAD[ARM_JOINTS.index(name)]
+            lower, upper = joint_limits_rad('v2', feedback=True)[ARM_JOINTS.index(name)]
             limit.attrib.update(lower=number(lower), upper=number(upper),
                                 effort='1000.0', velocity='1')
         elif limit is not None:
@@ -114,10 +116,13 @@ def adapt_model(source_dir, output, variant):
 
     mesh_directory = output / 'collision_gazebo' / variant
     mesh_directory.mkdir(parents=True, exist_ok=True)
+    moveit_directory = output / 'collision_moveit' / variant
+    moveit_directory.mkdir(parents=True, exist_ok=True)
     selector = ET.Element(f'{{{XACRO}}}property', name='pro450_v2_collision_mesh_dir',
                           value='$(arg collision_mesh_dir)')
     root.insert(1, selector)
     base_min = math.inf
+    moveit_triangles = 0
     for link in root.findall('link'):
         name = link.get('name')
         for index, collision in enumerate(link.findall('collision')):
@@ -130,7 +135,8 @@ def adapt_model(source_dir, output, variant):
             scale = np.fromstring(mesh.get('scale', '1 1 1'), sep=' ')
             if scale.shape != (3,) or np.any(scale <= 0):
                 raise ValueError(f'Invalid mesh scale: {exact}')
-            points = read_stl(source_dir / exact.removeprefix(DESCRIPTION_URI)) * scale
+            source_mesh = source_dir / exact.removeprefix(DESCRIPTION_URI)
+            points = read_stl(source_mesh) * scale
             hull = outer_hull(points, .0005)
             if name == 'base':
                 origin = collision.find('origin')
@@ -140,9 +146,19 @@ def adapt_model(source_dir, output, variant):
             name_on_disk = f'{name}_{index}.stl'
             write_stl(mesh_directory / name_on_disk, hull, scale)
             simplified = f'{GAZEBO_URI}collision_gazebo/{variant}/{name_on_disk}'
+            moveit_mesh = f'{GAZEBO_URI}collision_moveit/{variant}/{name_on_disk}'
+            original_count, simplified_count, error = reduce_collision_stl(
+                source_mesh, moveit_directory / name_on_disk, name, scale,
+                with_gripper=variant == 'gripper')
+            moveit_triangles += simplified_count
+            print(f'{variant}/{name_on_disk}: {original_count} -> {simplified_count} triangles '
+                  f'(simplifier error {error * 1000:.3f} mm)')
             mesh.set('filename', "${'" + simplified + "' if pro450_v2_collision_mesh_dir == "
-                     "'collision_gazebo' else '" + exact + "'}")
+                     "'collision_gazebo' else '" + exact + "' if pro450_v2_collision_mesh_dir == "
+                     "'collision_original' else '" + moveit_mesh + "'}")
 
+    if moveit_triangles > MOVEIT_TRIANGLE_BUDGET[variant]:
+        raise ValueError(f'{variant} MoveIt mesh exceeds the v1 triangle budget: {moveit_triangles}')
     if not math.isfinite(base_min):
         raise ValueError('Missing v2 base collision')
     joint = ET.Element('joint', name='base_joint', type='fixed')
@@ -170,6 +186,9 @@ def add_gazebo_contact_config(root):
 def adapt_semantic(path, root, with_gripper):
     semantic = ET.parse(path).getroot()
     semantic.set('name', 'firefighter')
+    init_j5 = semantic.find("group_state[@name='init_pose']/joint[@name='joint5']")
+    if init_j5 is not None:
+        init_j5.set('value', number(math.radians(init_pose_deg('v2')[4])))
     # The Gazebo URDF already contains the fixed world-to-base joint.
     for joint in semantic.findall('virtual_joint'):
         semantic.remove(joint)

@@ -34,7 +34,8 @@ from python_qt_binding.QtWidgets import (
 
 from pro450_control_logging import ControlLog, command_details, track_speed
 from pro450_number_display import PositiveZeroDisplay, format_fixed
-from pro450_configuration import ARM_JOINTS, GRIPPER_JOINT, JOINT_LIMITS_RAD, joints, configure_node
+from pro450_configuration import (ARM_JOINTS, GRIPPER_JOINT, configure_node,
+                                  init_pose_deg, joint_model_offset_deg, joints)
 COMMAND_JOINTS = joints(True)
 RAD_DISPLAY_DECIMALS = 4
 RAD_SLIDER_SCALE = 10 ** RAD_DISPLAY_DECIMALS
@@ -170,6 +171,10 @@ class Pro450SliderWindow(QMainWindow):
         self.sliders = []
         self.target_boxes = []
         self.actual_labels = []
+        self.display_offsets = [
+            math.radians(joint_model_offset_deg(i, node.urdf_profile))
+            for i in range(len(node.joint_limits))
+        ]
 
         self.setWindowTitle("Pro450 Confirmed Slider Control")
         self.resize(980, 430)
@@ -178,7 +183,7 @@ class Pro450SliderWindow(QMainWindow):
         self.setCentralWidget(root)
         outer = QVBoxLayout(root)
 
-        joint_group = QGroupBox("Model Joint Targets" if self.node.urdf_profile == "v2" else "Joint Targets")
+        joint_group = QGroupBox("Equivalent Hardware Angles" if node.urdf_profile == "v2" else "Joint Targets")
         grid = QGridLayout(joint_group)
         grid.addWidget(QLabel("Joint"), 0, 0)
         grid.addWidget(QLabel("Target (rad)"), 0, 1)
@@ -190,6 +195,11 @@ class Pro450SliderWindow(QMainWindow):
             minimum, maximum = limits
             decimals = JOINT_DISPLAY_DECIMALS[row - 1]
             scale = JOINT_SLIDER_SCALES[row - 1]
+            offset = self.display_offsets[row - 1]
+            if offset:
+                # Round display endpoints inward so every slider step is a valid target.
+                minimum = math.ceil((minimum - offset) * scale) / scale
+                maximum = math.floor((maximum - offset) * scale) / scale
             target_box = DisplaySpinBox()
             target_box.setRange(minimum, maximum)
             target_box.setDecimals(decimals)
@@ -346,7 +356,7 @@ class Pro450SliderWindow(QMainWindow):
             box.blockSignals(True)
             slider.blockSignals(True)
             try:
-                box.setValue(value)
+                box.setValue(value - self.display_offsets[index])
                 slider.setValue(round(box.value() * JOINT_SLIDER_SCALES[index]))
             finally:
                 box.blockSignals(False)
@@ -368,7 +378,7 @@ class Pro450SliderWindow(QMainWindow):
                 text = (
                     "NaN"
                     if not math.isfinite(value)
-                    else format_fixed(value, JOINT_DISPLAY_DECIMALS[index])
+                    else format_fixed(value - self.display_offsets[index], JOINT_DISPLAY_DECIMALS[index])
                 )
                 if label.text() != text:
                     label.setText(text)
@@ -427,7 +437,7 @@ class Pro450SliderWindow(QMainWindow):
 
     def _execute(self):
         positions = self._target_positions_rad()
-        self.log.event(command_details("Execute", positions, self.speed_box.value()))
+        self.log.event(command_details("Execute", [box.value() for box in self.target_boxes], self.speed_box.value()))
         previous_status = self.node.snapshot(include_status_revision=True)[3:]
         if not self.node.execute(positions, self.speed_box.value()):
             self.log.event("Execute not submitted: a command is already pending or busy.", "warning")
@@ -449,27 +459,32 @@ class Pro450SliderWindow(QMainWindow):
             positions.append(random.randint(0, 100) / 100.0)
         self._load_targets(positions)
         self.user_edited_target = True
-        self.log.event(f"Target loaded (rad; gripper normalized 0..1): {self._target_positions_rad()}.")
+        self.log.event(f"Target loaded (hardware rad; gripper normalized 0..1): {[box.value() for box in self.target_boxes]}.")
         self._set_status(
             "Random target generated. Review it, then press Execute to validate and move."
         )
 
     def _zero_target(self):
-        """Load the all-zero target locally; motion still requires Execute."""
-        self._load_targets([0.0] * len(self.target_boxes))
+        """Load the selected structure's return-to-zero pose."""
+        target = [math.radians(value) for value in init_pose_deg(self.node.urdf_profile)]
+        if self.node.with_gripper:
+            target.append(0.0)
+        self._load_targets(target)
         self.user_edited_target = True
-        self.log.event(f"Target loaded (rad; gripper normalized 0..1): {self._target_positions_rad()}.")
+        self.log.event(f"Target loaded (hardware rad; gripper normalized 0..1): {[box.value() for box in self.target_boxes]}.")
         self._set_status(
             "Zero target loaded. Press Execute to validate and return to zero."
         )
 
     def _target_positions_rad(self):
-        """Send the radian value shown on screen, not a more precise hidden target."""
+        """Convert the displayed hardware radians into model-coordinate commands."""
         positions = []
         for index, (box, (lower, upper)) in enumerate(zip(self.target_boxes, self.node.joint_limits)):
             box.interpretText()
             shown = round(box.value(), JOINT_DISPLAY_DECIMALS[index])
-            positions.append(min(max(shown, lower), upper))
+            offset = self.display_offsets[index]
+            model_value = 0.0 if shown == round(-offset, JOINT_DISPLAY_DECIMALS[index]) else shown + offset
+            positions.append(min(max(model_value, lower), upper))
         if self.node.with_gripper:
             positions[-1] = round(positions[-1] * 100) / 100.0
         return positions

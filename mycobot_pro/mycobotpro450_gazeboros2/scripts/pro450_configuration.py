@@ -5,35 +5,56 @@ import xml.etree.ElementTree as ET
 
 ARM_JOINTS = [f'joint{i}' for i in range(1, 7)]
 GRIPPER_JOINT = 'gripper_controller'
-LIMITS_DEG = [(-162, 162), (-125, 125), (-154, 154), (-162, 162),
-              (-162, 162), (-165, 165)]
-JOINT_LIMITS_RAD = [(math.radians(lo), math.radians(hi)) for lo, hi in LIMITS_DEG] + [(0., 1.)]
+V1_ARM_LIMITS_DEG = ((-162, 162), (-125, 125), (-154, 154), (-162, 162),
+                     (-162, 162), (-165, 165))
+ARM_LIMITS_DEG = {'v1': V1_ARM_LIMITS_DEG,
+                  'v2': (*V1_ARM_LIMITS_DEG[:4], (-252, 72), V1_ARM_LIMITS_DEG[5])}
 # Feedback and the robot model include encoder overshoot at either soft limit.
 JOINT_FEEDBACK_MARGIN_DEG = 0.1
-FEEDBACK_LIMITS_DEG = [(lo - JOINT_FEEDBACK_MARGIN_DEG, hi + JOINT_FEEDBACK_MARGIN_DEG)
-                       for lo, hi in LIMITS_DEG]
-FEEDBACK_LIMITS_RAD = [(math.radians(lo), math.radians(hi)) for lo, hi in FEEDBACK_LIMITS_DEG] + JOINT_LIMITS_RAD[6:]
-
-J5_OFFSET_DEG = {"v1": 0.0, "v2": 90.0}
+DEFAULT_HARDWARE_HOME_DEG = (0.0, -10.0, -123.0, 45.0, 0.0, 0.0)
 
 
 def require_urdf(value):
-    if not isinstance(value, str) or value not in J5_OFFSET_DEG:
+    if not isinstance(value, str) or value not in ARM_LIMITS_DEG:
         raise ValueError(f"Invalid Pro450 urdf profile: {value!r}; expected v1 or v2")
     return value
 
-def _shift_j5_deg(angles, offset_deg):
-    if len(angles) != len(ARM_JOINTS):
-        raise ValueError("Expected six Pro450 angles")
-    result = list(angles)
-    result[4] += offset_deg
-    return result
+
+def arm_limits_deg(urdf, *, feedback=False):
+    limits = ARM_LIMITS_DEG[require_urdf(urdf)]
+    if feedback:
+        return tuple((lo - JOINT_FEEDBACK_MARGIN_DEG, hi + JOINT_FEEDBACK_MARGIN_DEG)
+                     for lo, hi in limits)
+    return limits
+
+
+def joint_model_offset_deg(index, urdf):
+    return 90.0 if require_urdf(urdf) == 'v2' and index == 4 else 0.0
+
 
 def hardware_to_model_deg(angles, urdf):
-    return _shift_j5_deg(angles, J5_OFFSET_DEG[require_urdf(urdf)])
+    return [value + joint_model_offset_deg(i, urdf) for i, value in enumerate(angles)]
+
 
 def model_to_hardware_deg(angles, urdf):
-    return _shift_j5_deg(angles, -J5_OFFSET_DEG[require_urdf(urdf)])
+    return [value - joint_model_offset_deg(i, urdf) for i, value in enumerate(angles)]
+
+
+def model_arm_limits_deg(urdf, *, feedback=False):
+    limits = arm_limits_deg(urdf, feedback=feedback)
+    return [(lo + offset, hi + offset) for (lo, hi), offset in zip(
+        limits, hardware_to_model_deg([0.] * len(ARM_JOINTS), urdf))]
+
+
+def joint_limits_rad(urdf, *, feedback=False):
+    return [(math.radians(lo), math.radians(hi))
+            for lo, hi in model_arm_limits_deg(urdf, feedback=feedback)] + [(0., 1.)]
+
+
+def init_pose_deg(urdf):
+    """Return-to-zero target in model coordinates."""
+    hardware_zero = (0., 0., 0., 0., -90. if require_urdf(urdf) == 'v2' else 0., 0.)
+    return tuple(hardware_to_model_deg(hardware_zero, urdf))
 
 def hardware_feedback_to_model_deg(angles, urdf):
     if not isinstance(angles, (list, tuple)) or len(angles) != len(ARM_JOINTS):
@@ -41,19 +62,18 @@ def hardware_feedback_to_model_deg(angles, urdf):
     if any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) for value in angles):
         raise ValueError("Invalid Pro450 arm feedback")
 
-    model_angles = hardware_to_model_deg(angles, urdf)
     if any(
         not lower <= value <= upper
-        for value, (lower, upper) in zip(model_angles, FEEDBACK_LIMITS_DEG)):
+        for value, (lower, upper) in zip(angles, arm_limits_deg(urdf, feedback=True))):
         raise ValueError("Pro450 arm feedback violates model joint limits")
-    return model_angles
+    return hardware_to_model_deg(angles, urdf)
 
 
 def hardware_joint_target(angles, urdf):
     if not isinstance(angles, (list, tuple)) or len(angles) != len(ARM_JOINTS):
         raise ValueError('Expected six Pro450 joint target angles')
     target = []
-    for value, (lower, upper) in zip(angles, LIMITS_DEG):
+    for value, (lower, upper) in zip(angles, model_arm_limits_deg(urdf)):
         if (type(value) not in (int, float) or not math.isfinite(value)
                 or not lower - 1e-9 <= value <= upper + 1e-9):
             raise ValueError('Pro450 joint target violates model joint limits')
@@ -106,8 +126,8 @@ def configure_node(node):
     node.allow_collision = collision_policy(node.get_parameter("allow_collision").value)
 
     node.command_joints = joints(node.with_gripper)
-    node.joint_limits = JOINT_LIMITS_RAD[:len(node.command_joints)]
-    node.feedback_limits = FEEDBACK_LIMITS_RAD[:len(node.command_joints)]
+    node.joint_limits = joint_limits_rad(node.urdf_profile)[:len(node.command_joints)]
+    node.feedback_limits = joint_limits_rad(node.urdf_profile, feedback=True)[:len(node.command_joints)]
 
 def controller_config(source, with_gripper):
     result = copy.deepcopy(source)
@@ -154,7 +174,7 @@ def project_moveit(config, with_gripper):
     return config
 
 
-def build_moveit_config(with_gripper, urdf='v1'):
+def build_moveit_config(with_gripper, urdf='v1', *, original_collision=False):
     from moveit_configs_utils import MoveItConfigsBuilder
 
     urdf = require_urdf(urdf)
@@ -163,6 +183,8 @@ def build_moveit_config(with_gripper, urdf='v1'):
     builder.robot_description(mappings={
         'urdf': urdf,
         'with_gripper': 'true' if with_gripper else 'false',
+        'collision_mesh_dir': 'collision_original' if urdf == 'v2' and original_collision
+        else 'collision_exact',
     })
     if urdf == 'v2':
         model = 'gripper' if with_gripper else 'arm'
@@ -170,7 +192,7 @@ def build_moveit_config(with_gripper, urdf='v1'):
     config = project_moveit(builder.to_moveit_configs(), with_gripper)
     if urdf == 'v2':
         limits = config.joint_limits['robot_description_planning']['joint_limits']
-        for name, (lower, upper) in zip(ARM_JOINTS, JOINT_LIMITS_RAD):
+        for name, (lower, upper) in zip(ARM_JOINTS, joint_limits_rad(urdf)):
             limits[name].update(has_position_limits=True, min_position=lower, max_position=upper)
     return config
 

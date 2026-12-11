@@ -91,7 +91,7 @@ class GuiBackend(CollisionCheck, Node):
         # Readback failures are displayed, not turned into a model/feedback gate
         # on the next command. SDK command replies remain authoritative.
         try:
-            angles = self.six_values(self.mc.get_angles(), 'angles')
+            angles = self.six_values(self.mc.get_hardware_angles(), 'hardware angles')
             coords = self.six_values(self.mc.get_coords(), 'coordinates')
             with self._lock:
                 self._angles, self._coords = angles, coords
