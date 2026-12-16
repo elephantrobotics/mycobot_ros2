@@ -86,7 +86,7 @@ ros2 launch mycobotpro450_gazeboros2 slider.launch.py environment:=real with_gri
 
 v2 新结构 Pro450 机械臂适配：
 
-在所有 `ros2 launch` 指令后追加 `urdf` 参数。可选值为 `v1`、`v2`；不传该参数时，默认使用 v1 旧结构。v2 新结构的启动示例如下：
+在公共环境的 `ros2 launch` 指令后追加 `urdf` 参数。可选值为 `v1`、`v2`；不传该参数时，默认使用 v1 旧结构。v2 新结构的启动示例如下：
 
 ```bash
 # 真机环境 带夹爪 v2 新结构
