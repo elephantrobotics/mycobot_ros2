@@ -34,11 +34,11 @@ source install/setup.bash
 # 确认电脑地址 192.168.0.171 未被占用
 sudo ip link set <你的有线网卡名称> up
 sudo ip addr replace 192.168.0.171/32 dev <你的有线网卡名称>
-sudo ip route replace 192.168.0.230/32 dev <你的有线网卡名称> src 192.168.0.171
+sudo ip route replace 192.168.0.232/32 dev <你的有线网卡名称> src 192.168.0.171
 
-ip route get 192.168.0.230
-ping -c 3 -I <你的有线网卡名称> 192.168.0.230
-nc -vz -w 3 192.168.0.230 4500
+ip route get 192.168.0.232
+ping -c 3 -I <你的有线网卡名称> 192.168.0.232
+nc -vz -w 3 192.168.0.232 4500
 ```
 
 ## 公共环境
