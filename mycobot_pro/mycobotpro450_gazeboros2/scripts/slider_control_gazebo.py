@@ -34,7 +34,7 @@ from pro450_collision_check import (
 DEFAULT_PRO450_IP = "192.168.0.232"
 DEFAULT_PRO450_PORT = 4500
 
-from pro450_configuration import ARM_JOINTS, GRIPPER_JOINT, JOINT_LIMITS_RAD, joints, configure_node
+from pro450_configuration import ARM_JOINTS, GRIPPER_JOINT, model_arm_limits_deg, joints, configure_node
 COMMAND_JOINTS = joints(True)
 MAX_VELOCITY_RAD_S = [1.0] * 7
 MIN_TRAJECTORY_DURATION = 0.5
@@ -143,7 +143,7 @@ class SliderControl(CollisionCheck, Node):
         if self.mode == 2:
             self._initialize_pro450()
             self._pose_reader = RealPoseReader(
-                self.mc, self.joint_limits, report=self.get_logger().debug, with_gripper=self.with_gripper)
+                self.mc, self.feedback_limits, report=self.get_logger().debug, with_gripper=self.with_gripper)
             if self.with_gripper:
                 self._pose_reader.seed_gripper(self._startup_pose[6])
             stamp = self.mc.sample_time('arm')
@@ -229,7 +229,9 @@ class SliderControl(CollisionCheck, Node):
                 f"Connecting to Pro450 @ {self.pro450_ip}:{self.pro450_port}"
             )
             self.mc = Pro450Client(self.pro450_ip, self.pro450_port,
-                                   feedback_hz=float(self.get_parameter("feedback_hz").value), feature="slider", with_gripper=self.with_gripper, allow_collision=self.allow_collision)
+                                   feedback_hz=float(self.get_parameter("feedback_hz").value),
+                                   feature="slider", with_gripper=self.with_gripper,
+                                   allow_collision=self.allow_collision, urdf=self.urdf_profile)
             power_state = self.mc.is_power_on()
             if power_state != 1:
                 raise RuntimeError(
@@ -282,19 +284,17 @@ class SliderControl(CollisionCheck, Node):
 
 
 
-    @staticmethod
-    def _validate_real_angles(angles):
+    def _validate_real_angles(self, angles):
         if not isinstance(angles, (list, tuple)) or len(angles) != len(ARM_JOINTS):
             raise RuntimeError(f"invalid joint angle response: {angles!r}")
         result = []
-        for name, raw_value, limits in zip(ARM_JOINTS, angles, JOINT_LIMITS_RAD):
+        limits = model_arm_limits_deg(self.urdf_profile, feedback=True)
+        for name, raw_value, (lower_deg, upper_deg) in zip(ARM_JOINTS, angles, limits):
             if isinstance(raw_value, bool) or not isinstance(raw_value, (int, float)):
                 raise RuntimeError(f"invalid {name} angle: {raw_value!r}")
             value = float(raw_value)
             if not math.isfinite(value):
                 raise RuntimeError(f"invalid {name} angle: {raw_value!r}")
-            lower_deg = math.degrees(limits[0])
-            upper_deg = math.degrees(limits[1])
             if not lower_deg <= value <= upper_deg:
                 raise RuntimeError(
                     f"{name}={value:.4f} deg is outside [{lower_deg}, {upper_deg}]"

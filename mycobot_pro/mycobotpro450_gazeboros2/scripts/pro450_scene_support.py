@@ -69,10 +69,18 @@ class CollisionSceneSupport:
         # Historical 'Never' exclusions hid gripper-to-wrist contacts. Keep
         # mechanical attachment pairs; enable the movable fingers vs wrist.
         fingers = {f"gripper_{side}{i}" for side in ('left', 'right') for i in (1, 2, 3)}
+        attachments = set()
+        if getattr(self, 'urdf_profile', 'v1') == 'v2':
+            fingers = {'FJL1_Link', 'FJL2_Link', 'FJR1-Link', 'FJR2_Link', 'SLL_Link', 'SLR_Link'}
+            attachments = {
+                frozenset((finger, 'link6'))
+                for finger in ('FJL1_Link', 'FJR1-Link', 'SLL_Link', 'SLR_Link')
+            }
         for i, left in enumerate(acm.entry_names):
             for j, right in enumerate(acm.entry_names):
-                if ((left in fingers and right in ('link5', 'link6')) or
-                        (right in fingers and left in ('link5', 'link6'))):
+                wrist_pair = ((left in fingers and right in ('link5', 'link6')) or
+                              (right in fingers and left in ('link5', 'link6')))
+                if wrist_pair and frozenset((left, right)) not in attachments:
                     acm.entry_values[i].enabled[j] = False
         self._ensure_acm_name(acm, "base")
         self._ensure_acm_name(acm, FLOOR_OBJECT_ID)

@@ -4,7 +4,8 @@ from contextlib import nullcontext
 import math
 import threading
 import time
-from pro450_configuration import LIMITS_DEG
+from pro450_configuration import (DEFAULT_HARDWARE_HOME_DEG, hardware_to_model_deg, init_pose_deg,
+                                  model_arm_limits_deg, model_to_hardware_deg)
 from pro450_broker_support import KeyboardCommandCancelled
 
 
@@ -13,13 +14,11 @@ SPEED_GEARS = (6, 12, 18, 24, 30)  # Native SDK percentages, not physical units.
 GRIPPER_SPEED_GEARS = (4, 8, 12, 16, 20)
 LOW_Z_MM = 20.0  # Base-frame TCP height, including the installed tool offset.
 COORD_POLL_PERIOD = 1.0 / 20.0
-INIT_POSE_DEG = (0., 0., 0., 0., 0., 0.)
-DEFAULT_HOME_POSE_DEG = (0., -10., -123., 45., 0., 0.)
 
 
 class CartesianKeyboardTransport:
     def __init__(self, sdk, with_gripper=True, clock=time.monotonic, report=None, allow_collision=False,
-                 pose_validator=None):
+                 pose_validator=None, urdf='v1'):
         self.sdk, self.with_gripper, self.clock = sdk, with_gripper, clock
         self.pose_validator = pose_validator
         from pro450_configuration import collision_policy
@@ -30,7 +29,11 @@ class CartesianKeyboardTransport:
         self.armed = False
         self.gear = 2
         self.desired = self.active = None
-        self.home_pose = DEFAULT_HOME_POSE_DEG
+        self.init_pose = init_pose_deg(urdf)
+        self.urdf = urdf
+        self.home_pose = tuple(hardware_to_model_deg(DEFAULT_HARDWARE_HOME_DEG, urdf))
+        self.joint_limits = model_arm_limits_deg(urdf)
+        self.feedback_limits = model_arm_limits_deg(urdf, feedback=True)
         self.pose_request = self.pose_active = None
         self.save_home_requested = False
         self.clear_errors_requested = False
@@ -134,7 +137,7 @@ class CartesianKeyboardTransport:
                 return 'rejected: only X is allowed'
             if not self.idle():
                 return 'rejected: stop the current command before requesting a pose'
-            target = INIT_POSE_DEG if name == 'Init' else self.home_pose
+            target = self.init_pose if name == 'Init' else self.home_pose
             self.pose_request = (name, tuple(target), SPEED_GEARS[self.gear - 1])
             self.last_keepalive = self.clock()
             self.epoch += 1
@@ -305,11 +308,10 @@ class CartesianKeyboardTransport:
                 raise RuntimeError('Motion rejected: singular position')
             raise RuntimeError(f'Controller error {error}')
 
-    @staticmethod
-    def _angles(values):
+    def _angles(self, values):
         if (not isinstance(values, (list, tuple)) or len(values) != 6 or
                 any(type(v) not in (int, float) or not math.isfinite(v) or not lo <= v <= hi
-                    for v, (lo, hi) in zip(values, LIMITS_DEG))):
+                    for v, (lo, hi) in zip(values, self.feedback_limits))):
             raise RuntimeError('Fresh six-axis joint feedback unavailable')
         return tuple(float(v) for v in values)
 
@@ -319,11 +321,14 @@ class CartesianKeyboardTransport:
                 return
             epoch = self.epoch
         try:
-            target = self._angles(self.sdk.get_angles())
+            measured = self._angles(self.sdk.get_angles())
+            # A saved Home must remain a valid SDK command target.
+            target = tuple(min(hi, max(lo, value))
+                           for value, (lo, hi) in zip(measured, self.joint_limits))
             with self.lock:
                 if epoch == self.epoch and self.save_home_requested and not self.shutdown.is_set():
                     self.home_pose = target
-                    self.report(f'Home pose saved (deg): {list(target)}; session only.')
+                    self.report(f'Home pose saved (hardware deg): {model_to_hardware_deg(target, self.urdf)}; session only.')
                     self.notice('Home saved for this session.')
         except Exception as exc:
             self._fault(f'Home pose not saved: {exc}')
@@ -371,7 +376,7 @@ class CartesianKeyboardTransport:
                                     deadline=now+600., next_check=now+.25,
                                     measured=measured, progress_at=now)
         self.accepted(self.sdk.send_angles(list(target), speed, _async=True))
-        self.report(f'{name} pose requested (deg): {list(target)}; SDK speed {speed}%.')
+        self.report(f'{name} pose requested (hardware deg): {model_to_hardware_deg(target, self.urdf)}; SDK speed {speed}%.')
         self.notice(f'{name} pose sent.')
         with self.lock:
             obsolete = epoch != self.epoch or self.shutdown.is_set()

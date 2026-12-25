@@ -50,11 +50,12 @@ class GuiBackend(CollisionCheck, Node):
         self.worker = None
         # This proxy claims the already-running real public bridge; it never
         # constructs an SDK connection or powers/enables any motor.
-        self.mc = PublicPro450Client(feature='gui', with_gripper=self.with_gripper, allow_collision=self.allow_collision)
+        self.mc = PublicPro450Client(feature='gui', with_gripper=self.with_gripper,
+                                     allow_collision=self.allow_collision, urdf=self.urdf_profile)
         self.validity_client = self.create_client(GetStateValidity, '/check_state_validity')
         self.collision_depth_tolerance_m = DEFAULT_COLLISION_DEPTH_TOLERANCE_M
         self._joint_pose_reader = RealPoseReader(
-            self.mc, self.joint_limits, with_gripper=self.with_gripper,
+            self.mc, self.feedback_limits, with_gripper=self.with_gripper,
             report=self.get_logger().debug)
         self.feedback_pub = self.create_publisher(String, '/pro450/gui/feedback', 1)
         self.create_subscription(String, '/pro450/gui/command', self.command, 10)
@@ -90,7 +91,7 @@ class GuiBackend(CollisionCheck, Node):
         # Readback failures are displayed, not turned into a model/feedback gate
         # on the next command. SDK command replies remain authoritative.
         try:
-            angles = self.six_values(self.mc.get_angles(), 'angles')
+            angles = self.six_values(self.mc.get_hardware_angles(), 'hardware angles')
             coords = self.six_values(self.mc.get_coords(), 'coordinates')
             with self._lock:
                 self._angles, self._coords = angles, coords

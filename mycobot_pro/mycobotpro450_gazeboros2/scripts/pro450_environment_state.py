@@ -107,6 +107,7 @@ class EnvironmentState(Node):
         self.pub.publish(String(data=json.dumps({
             'session_id': self.session, 'environment': self.environment,
             'with_gripper': self.with_gripper, 'allow_collision': self.allow_collision,
+            'urdf': self.urdf_profile,
             'verified': self.verified, 'ready': bool(ready),
             'tracking_ready': (self.environment == 'simulation' or
                 (self.real_feedback_time is not None and now - self.real_feedback_time < 1.

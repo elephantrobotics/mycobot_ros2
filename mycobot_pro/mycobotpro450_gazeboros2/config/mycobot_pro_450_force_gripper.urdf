@@ -358,7 +358,7 @@
     </xacro:if>
     <joint name="joint1" type="revolute">
         <axis xyz="0 0 1" />
-        <limit effort="1000.0" lower="-2.8274" upper="2.8274" velocity="1" />
+        <limit effort="1000.0" lower="-2.829178717482808" upper="2.829178717482808" velocity="1" />
         <parent link="base" />
         <child link="link1" />
         <!-- Seat link1 on the external top flange, not the lower CAD step. -->
@@ -367,7 +367,7 @@
     </joint>
     <joint name="joint2" type="revolute">
         <axis xyz="1 0 0" />
-        <limit effort="1000.0" lower="-2.1816" upper="2.1816" velocity="1" />
+        <limit effort="1000.0" lower="-2.1834068942449063" upper="2.1834068942449063" velocity="1" />
         <parent link="link1" />
         <child link="link2" />
         <origin xyz="0.047000183626 -0.000000172583 0.049999827418" rpy="0 0 0" />
@@ -375,7 +375,7 @@
     </joint>
     <joint name="joint3" type="revolute">
         <axis xyz=" 1 0 0" />
-        <limit effort="1000.0" lower="-2.6878" upper="2.6878" velocity="1" />
+        <limit effort="1000.0" lower="-2.689552377323262" upper="2.689552377323262" velocity="1" />
         <parent link="link2" />
         <child link="link3" />
         <origin xyz="-0.004000003825 0.000002823248 0.179999372705" rpy="0 0 0" />
@@ -383,7 +383,7 @@
     </joint>
     <joint name="joint4" type="revolute">
         <axis xyz=" 1 0 0" />
-        <limit effort="1000.0" lower="-2.8274" upper="2.8274" velocity="1" />
+        <limit effort="1000.0" lower="-2.829178717482808" upper="2.829178717482808" velocity="1" />
         <parent link="link3" />
         <child link="link4" />
         <origin xyz="-0.005999977121 0.000002620318 0.172999270259" rpy="0 0 0" />
@@ -391,7 +391,7 @@
     </joint>
     <joint name="joint5" type="revolute">
         <axis xyz="0 0 1" />
-        <limit effort="1000.0" lower="-2.8274" upper="2.8274" velocity="1" />
+        <limit effort="1000.0" lower="-2.829178717482808" upper="2.829178717482808" velocity="1" />
         <parent link="link4" />
         <child link="link5" />
         <origin xyz="0.047989648139 0.000003599231 0.054000176186" rpy="0 0 0" />
@@ -399,7 +399,7 @@
     </joint>
     <joint name="joint6" type="revolute">
         <axis xyz="1 0 0" />
-        <limit effort="1000.0" lower="-2.8797" upper="2.8797" velocity="1" />
+        <limit effort="1000.0" lower="-2.8815385950426378" upper="2.8815385950426378" velocity="1" />
         <parent link="link5" />
         <child link="link6" />
         <!-- Add +90 deg about the existing local X axis to the zero-pose mounting. -->

@@ -12,21 +12,30 @@ import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String, Empty, Float64MultiArray
 from sensor_msgs.msg import JointState
-from PyQt5.QtCore import QTimer, Qt
+from PyQt5.QtCore import QTimer
 from PyQt5.QtWidgets import (QApplication, QMainWindow, QWidget, QGridLayout,
     QVBoxLayout, QHBoxLayout, QGroupBox, QLabel, QDoubleSpinBox, QSpinBox,
     QPushButton)
 
 from pro450_control_logging import ControlLog, command_details, track_speed
 from pro450_number_display import PositiveZeroDisplay, format_fixed
-from pro450_configuration import configure_node, JOINT_LIMITS_RAD, GRIPPER_JOINT
-
-
-HOME_JOINTS_DEG = (0., -10., -123., 45., 0., 0.)
+from pro450_configuration import (DEFAULT_HARDWARE_HOME_DEG, GRIPPER_JOINT, arm_limits_deg,
+                                 configure_node, hardware_to_model_deg)
 
 
 class DisplaySpinBox(PositiveZeroDisplay, QDoubleSpinBox):
-    pass
+    def _zero_if_empty(self):
+        if not self.cleanText().strip():
+            self.setValue(0.0)
+
+    def focusOutEvent(self, event):
+        self._zero_if_empty()
+        super().focusOutEvent(event)
+
+    def commit_value(self):
+        self._zero_if_empty()
+        self.interpretText()
+        return self.value()
 
 
 class GuiTransport(Node):
@@ -89,10 +98,13 @@ class ControlWindow(QMainWindow):
         layout.addLayout(grid)
         self.joint_inputs, self.coord_inputs = [], []
         self.joint_feedback, self.coord_feedback = [], []
+        self.feedback_groups = []
+        self.first_feedback_painted = False
         for col, title, names, unit, inputs, feedback in (
-                (0, 'Joint targets / measured angles', [f'Joint {i}' for i in range(1, 7)], '°', self.joint_inputs, self.joint_feedback),
+                (0, 'Hardware joint targets / measured angles', [f'Joint {i}' for i in range(1, 7)], '°', self.joint_inputs, self.joint_feedback),
                 (1, 'Cartesian targets / measured pose', ['X', 'Y', 'Z', 'RX', 'RY', 'RZ'], None, self.coord_inputs, self.coord_feedback)):
             group, inner = QGroupBox(title), QGridLayout()
+            self.feedback_groups.append(group)
             group.setLayout(inner)
             grid.addWidget(group, 0, col)
             inner.addWidget(QLabel('Target'), 0, 1)
@@ -102,8 +114,7 @@ class ControlWindow(QMainWindow):
                 spin.setDecimals(2)
                 spin.setSingleStep(1.)
                 if col == 0:
-                    lo, hi = JOINT_LIMITS_RAD[i]
-                    spin.setRange(math.degrees(lo), math.degrees(hi))
+                    spin.setRange(*arm_limits_deg(node.urdf_profile)[i])
                 else:
                     if i < 3:
                         spin.setRange(*((-474., 474.), (-474., 474.),
@@ -114,7 +125,6 @@ class ControlWindow(QMainWindow):
                 spin.setMinimumWidth(130)
                 value = QLabel('—')
                 value.setMinimumWidth(130)
-                value.setTextInteractionFlags(Qt.TextSelectableByMouse)
                 inner.addWidget(QLabel(name), i+1, 0)
                 inner.addWidget(spin, i+1, 1)
                 inner.addWidget(value, i+1, 2)
@@ -157,7 +167,6 @@ class ControlWindow(QMainWindow):
             gripper.addWidget(QLabel('Measured (0–100)'), 0, 4)
             self.gripper_feedback = QLabel('—')
             self.gripper_feedback.setMinimumWidth(65)
-            self.gripper_feedback.setTextInteractionFlags(Qt.TextSelectableByMouse)
             gripper.addWidget(self.gripper_feedback, 0, 5)
         layout.addLayout(options)
         stop = QPushButton('STOP')
@@ -176,13 +185,11 @@ class ControlWindow(QMainWindow):
         self.refresh()
 
     def submit(self, kind, inputs):
-        for control in inputs:
-            control.interpretText()
-        self.send(kind, [control.value() for control in inputs])
+        self.send(kind, [control.commit_value() for control in inputs])
 
     def send_home(self):
         self.log.event('Home requested.')
-        self.send('joints', list(HOME_JOINTS_DEG))
+        self.send('joints', DEFAULT_HARDWARE_HOME_DEG)
 
     def send_gripper(self):
         self.gripper_target.interpretText()
@@ -197,6 +204,8 @@ class ControlWindow(QMainWindow):
         self.pending, self.pending_since = True, time.monotonic()
         self.command_id = uuid.uuid4().hex
         self.log.event(f"Command submitted: kind={kind}, id={self.command_id}.")
+        if kind == 'joints':
+            target = hardware_to_model_deg(target, self.node.urdf_profile)
         self.node.command_pub.publish(String(data=json.dumps({'id': self.command_id, 'kind': kind, 'target': target,
             'speed': self.speed.value()})))
         for button in self.command_buttons:
@@ -206,6 +215,12 @@ class ControlWindow(QMainWindow):
         self.log.event("STOP requested.")
         self.pending = False
         self.node.stop_pub.publish(Empty())
+
+    def repaint_feedback(self):
+        for group in self.feedback_groups:
+            group.repaint()
+        for label in self.joint_feedback + self.coord_feedback:
+            label.repaint()
 
     def refresh(self):
         if self.node.with_gripper:
@@ -221,7 +236,12 @@ class ControlWindow(QMainWindow):
                                              (self.coord_feedback, data['coords'], True)):
                 if values is not None:
                     for i, (label, value) in enumerate(zip(labels, values)):
-                        label.setText(format_fixed(value, 2) + ' ' + ('mm' if cartesian and i < 3 else '°'))
+                        text = format_fixed(value, 2) + ' ' + ('mm' if cartesian and i < 3 else '°')
+                        if label.text() != text:
+                            label.setText(text)
+            if not self.first_feedback_painted and data['angles'] is not None and data['coords'] is not None:
+                self.first_feedback_painted = True
+                QTimer.singleShot(0, self.repaint_feedback)
             if not self.seeded and data['angles'] is not None and data['coords'] is not None and age <= 1.:
                 for controls, values in ((self.joint_inputs, data['angles']), (self.coord_inputs, data['coords'])):
                     for control, value in zip(controls, values):
